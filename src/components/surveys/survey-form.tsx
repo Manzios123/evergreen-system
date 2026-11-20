@@ -6,7 +6,7 @@ import Button from '@/components/ui/button';
 import Alert from '@/components/ui/alert';
 import { api } from '@/lib/api/api';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/contexts/auth-context';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { useApiQuery } from '@/lib/hooks/use-api';
 import { useQueryClient } from '@tanstack/react-query';
 

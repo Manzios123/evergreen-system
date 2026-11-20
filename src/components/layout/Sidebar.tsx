@@ -27,6 +27,7 @@ import {
   PhotoIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  BookOpenIcon,
 } from '@heroicons/react/24/outline';
 import { useApiQuery } from '@/lib/hooks/use-api';
 import { api } from '@/lib/api';
@@ -111,12 +112,14 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
     enabled: role === 'coordinator' || role === 'admin',
   });
 
-  const { data: volunteerPendingData } = useApiQuery<{
+  const { data: volunteerPendingData, isFetching:volunteerCountsFetching } = useApiQuery<{
     pendingSurveys: number;
     pendingApprovals: number;
-  }>(['volunteer', 'pending-counts'], () =>
+  }>(['volunteer', 'pending-counts', user?.id], () =>
     api.get('/dashboard/volunteer/pending-counts'), {
-    enabled: role === 'volunteer' || role === 'facilitator',
+    enabled: Boolean(user?.id) && (role === 'volunteer' || role === 'facilitator'),
+    staleTime:0,refetchOnMount:'always',refetchOnWindowFocus:'always',refetchInterval:15000,
+    retry: false,
   });
 
   const navigation: Record<string, NavigationItem[]> = {
@@ -126,6 +129,8 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       { name: 'Pilots', labelKey: 'pilots', href: '/admin/pilots', icon: FlagIcon },
       { name: 'Schools', labelKey: 'schools', href: '/admin/schools', icon: BuildingLibraryIcon },
       { name: 'Activities', labelKey: 'activities', href: '/admin/activities', icon: CalendarIcon },
+      { name: 'Activity library', labelKey: 'activityLibrary', href: '/admin/activity-library', icon: BookOpenIcon },
+      { name: 'Import data', labelKey: 'importData', href: '/admin/imports', icon: ArrowDownTrayIcon },
       { name: 'Surveys', labelKey: 'surveys', href: '/admin/surveys', icon: ClipboardDocumentListIcon },
       { name: 'Media', labelKey: 'media', href: '/admin/media', icon: PhotoIcon },
       { name: 'Exports', labelKey: 'exports', href: '/admin/exports', icon: ArrowDownTrayIcon },
@@ -163,7 +168,7 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       return (pendingData.pendingActivities || 0) + (pendingData.pendingPhotos || 0);
     }
     if ((role === 'volunteer' || role === 'facilitator') && item.name === 'Feedback' && volunteerPendingData) {
-      return volunteerPendingData.pendingSurveys || 0;
+      return volunteerCountsFetching ? 0 : volunteerPendingData.pendingSurveys || 0;
     }
     return null;
   };
@@ -232,7 +237,7 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
               <li key={item.name}>
                 <Link
                   href={hrefWithLocale}
-                  title={collapsed ? tNav(item.labelKey) : undefined}
+                  title={collapsed ? (tNav.has(item.labelKey) ? tNav(item.labelKey) : item.name) : undefined}
                   className={`
                     group flex items-center rounded-lg py-2.5 text-sm font-medium transition-all duration-150 ${collapsed ? 'justify-center px-2' : 'gap-x-3 px-3'}
                     ${active
@@ -247,7 +252,7 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
                     }`}
                     aria-hidden="true"
                   />
-                  {!collapsed && <span className="flex-1 truncate">{tNav(item.labelKey)}</span>}
+                  {!collapsed && <span className="flex-1 truncate">{tNav.has(item.labelKey) ? tNav(item.labelKey) : item.name}</span>}
                   {badgeCount !== null && badgeCount > 0 && !collapsed && (
                     <span className={`
                       inline-flex items-center justify-center min-w-[20px] h-5 px-1.5

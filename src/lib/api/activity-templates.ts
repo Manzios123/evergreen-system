@@ -14,7 +14,7 @@ export interface ActivityTemplate {
   duration_minutes?: number;
   materials_needed?: string;
   facilitator_notes?: string;
-  pilot_id: string;
+  pilot_id: string | null;
   created_at: string;
   components: ActivityTemplateComponent[];
 }

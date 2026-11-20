@@ -5,6 +5,7 @@ import { ProtectedImage, ProtectedMediaLink } from '@/components/media/protected
 import VideoThumbnail from '@/components/media/video-thumbnail';
 
 import { useState, useEffect } from 'react';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
 import StatusBadge from '@/components/ui/status-badge';
@@ -44,6 +45,10 @@ interface ApiActivity extends Activity { // CHANGED: Extend base Activity type
   school_name?: string;
   pilot_name?: string;
   activity_template_name?: string;
+  activity_purpose?: string;
+  activity_duration_minutes?: number;
+  activity_materials_needed?: string;
+  activity_facilitator_notes?: string;
   assigned_by_name?: string;
   assigned_at?: string;
   deleted_at?: string;
@@ -65,15 +70,8 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSubmissionForm, setShowSubmissionForm] = useState(false);
   
-  // In a real app, you would get this from your authentication context
-  const [currentUserId, setCurrentUserId] = useState<string | undefined>(undefined);
-
-  // Mock current user ID - replace with actual auth logic
-  useEffect(() => {
-    // This is a placeholder - in reality, get from auth context/session
-    const mockCurrentUserId = 'user-123'; // Replace with actual user ID
-    setCurrentUserId(mockCurrentUserId);
-  }, []);
+  const { user } = useAuth();
+  const currentUserId = user?.id;
 
   // Unwrap params for Next.js 15+
   useEffect(() => {
@@ -90,7 +88,7 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
     error,
     refetch 
   } = useApiQuery<ActivityApiResponse>(
-    ['activity', unwrappedParams?.id],
+    ['activity', user?.id, unwrappedParams?.id],
     () => {
       if (!unwrappedParams?.id) {
         return Promise.reject(new Error('No activity ID'));
@@ -98,7 +96,7 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
       return activitiesApi.get(unwrappedParams.id) as Promise<ActivityApiResponse>;
     },
     {
-      enabled: !!unwrappedParams?.id,
+      enabled: !!user?.id && !!unwrappedParams?.id,
     }
   );
 
@@ -107,10 +105,10 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
     isLoading: isLoadingMedia,
     error: mediaError,
   } = useApiQuery<MediaItem[]>(
-    ['activity-media', unwrappedParams?.id],
+    ['activity-media', user?.id, unwrappedParams?.id],
     () => mediaApi.list(unwrappedParams!.id),
     {
-      enabled: !!unwrappedParams?.id,
+      enabled: !!user?.id && !!unwrappedParams?.id,
     }
   );
 
@@ -232,9 +230,9 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-start">
-        <div>
-          <div className="flex items-center space-x-3 mb-2">
+      <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-start">
+        <div className="min-w-0 break-words">
+          <div className="flex flex-wrap items-center gap-3 mb-2">
             <h1 className="text-2xl font-bold text-gray-900">
               {activity.title}
             </h1>
@@ -243,7 +241,7 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
           <p className="text-gray-600">{activity.description}</p>
         </div>
         
-        <div className="flex space-x-3">
+        <div className="flex flex-wrap gap-2">
           <Link href={`/${unwrappedParams.locale}/volunteer/activities`}>
             <Button variant="outline" size="sm">
               Back to Activities
@@ -317,6 +315,18 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
+            {(activity.activity_purpose || activity.activity_materials_needed || activity.activity_facilitator_notes || activity.activity_duration_minutes) && (
+              <Card className="p-4 sm:p-6 min-w-0">
+                <h2 className="text-lg font-semibold text-card-foreground">Activity instructions</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Reusable guidance for {activity.activity_template_name || activity.title}.</p>
+                <dl className="mt-4 space-y-4 text-sm break-words [overflow-wrap:anywhere]">
+                  {activity.activity_purpose && <div><dt className="font-medium">Purpose</dt><dd className="mt-1 whitespace-pre-wrap text-muted-foreground">{activity.activity_purpose}</dd></div>}
+                  {activity.activity_duration_minutes != null && <div><dt className="font-medium">Duration</dt><dd className="mt-1 text-muted-foreground">{activity.activity_duration_minutes} minutes</dd></div>}
+                  {activity.activity_materials_needed && <div><dt className="font-medium">Materials</dt><dd className="mt-1 whitespace-pre-wrap text-muted-foreground">{activity.activity_materials_needed}</dd></div>}
+                  {activity.activity_facilitator_notes && <div><dt className="font-medium">Facilitator instructions</dt><dd className="mt-1 whitespace-pre-wrap text-muted-foreground">{activity.activity_facilitator_notes}</dd></div>}
+                </dl>
+              </Card>
+            )}
             {/* Activity Information Card */}
             <Card className="p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">

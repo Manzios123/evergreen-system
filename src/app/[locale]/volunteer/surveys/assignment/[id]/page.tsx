@@ -1,6 +1,7 @@
 // app/[locale]/volunteer/surveys/assignment/[id]/page.tsx - UPDATED WITH MULTI-SUBMIT SUPPORT
 'use client';
 
+import { useAuth } from '@/components/providers/AuthProvider';
 import { SurveyForm } from '@/components/surveys/survey-form';
 import { Card } from '@/components/ui/card';
 import Alert from '@/components/ui/alert';
@@ -17,7 +18,7 @@ import {
 } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 interface SurveyQuestion {
   id: string;
@@ -65,16 +66,16 @@ interface AssignmentResponse {
 
 export default function SurveyAssignmentPage() {
   const router = useRouter();
+  const {user}=useAuth();
   const urlParams = useParams<{ id: string }>();
-  const [surveyData, setSurveyData] = useState<any>(null);
   const [showSubmissionSuccess, setShowSubmissionSuccess] = useState(false);
   
   // Read the dynamic route ID through the client router.
   const assignmentId = urlParams.id;
 
   // FIX: Use the dynamic assignmentId with proper null checking
-  const { data: apiResponse, isLoading, error, refetch } = useApiQuery<AssignmentResponse>(
-    ['survey-assignment', assignmentId],
+  const { data: apiResponse, isLoading:initialLoading, isFetching, error, refetch } = useApiQuery<AssignmentResponse>(
+    ['survey-assignment', user?.id, assignmentId],
     () => {
       if (!assignmentId) {
         // Return a rejected promise to prevent the API call
@@ -83,16 +84,13 @@ export default function SurveyAssignmentPage() {
       return api.get<AssignmentResponse>(`/survey-assignments/${assignmentId}`);
     },
     {
-      enabled: !!assignmentId, // Only enable when assignmentId exists
+      enabled: Boolean(assignmentId&&user?.id),
+      staleTime:0,gcTime:0,refetchOnMount:'always',refetchOnWindowFocus:'always',refetchInterval:15000,retry:false,placeholderData:undefined,
     }
   );
 
-  useEffect(() => {
-    // Transform the API response to match SurveyForm expectations
-    if (apiResponse) {
-      console.log('API Response received:', apiResponse);
-      
-      const transformedData = {
+  const isLoading=initialLoading||isFetching;
+  const surveyData=apiResponse ? {
         id: apiResponse.assignment?.id || assignmentId,
         title: apiResponse.assignment?.survey_name || 'Survey',
         description: apiResponse.assignment?.survey_description || '',
@@ -111,10 +109,7 @@ export default function SurveyAssignmentPage() {
             is_required: q.is_required === 1, // Convert to boolean
           })),
         }
-      };
-      setSurveyData(transformedData);
-    }
-  }, [apiResponse, assignmentId]);
+      } : null;
 
   const handleComplete = () => {
     // Refresh the data to show updated stats
@@ -153,7 +148,7 @@ export default function SurveyAssignmentPage() {
           type="error"
           title="Unable to load survey"
         >
-          <p className="mt-2">The survey could not be loaded. It may have been completed or is no longer available.</p>
+          <p className="mt-2">This survey is not available in the active pilot, or you do not have access. Inactive-pilot surveys are hidden.</p>
           <div className="mt-4">
             <Link href="/volunteer/surveys/volunteer" className="inline-flex items-center text-sm">
               <ArrowLeftIcon className="h-4 w-4 mr-2" />

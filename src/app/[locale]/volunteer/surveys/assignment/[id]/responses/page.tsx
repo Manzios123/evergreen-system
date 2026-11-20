@@ -1,6 +1,7 @@
 // app/[locale]/volunteer/surveys/assignment/[id]/responses/page.tsx
 'use client';
 
+import { useAuth } from '@/components/providers/AuthProvider';
 import { useParams } from 'next/navigation';
 
 import { useEffect, useState } from 'react';
@@ -46,6 +47,7 @@ function parseOptions(raw?: string | null): string[] {
 }
 
 export default function SurveyResponsesPage() {
+  const {user}=useAuth();
   const params = useParams<{ id: string }>();
   const [isEditing, setIsEditing] = useState(false);
   const [editedResponses, setEditedResponses] = useState<Record<string, any>>({});
@@ -53,30 +55,32 @@ export default function SurveyResponsesPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // First get assignment details
-  const { data: assignmentData, isLoading: assignmentLoading } = useApiQuery<any>(
-    ['survey-assignment', params.id, 'details'],
-    () => api.get(`/survey-assignments/${params.id}`)
+  const { data: assignmentData, isLoading: assignmentLoading, isFetching:assignmentFetching, error:assignmentError } = useApiQuery<any>(
+    ['survey-assignment', user?.id, params.id, 'details'],
+    () => api.get(`/survey-assignments/${params.id}`),
+    {enabled:Boolean(user?.id),staleTime:0,gcTime:0,refetchOnMount:'always',refetchOnWindowFocus:'always',refetchInterval:15000,retry:false,placeholderData:undefined}
   );
 
   // Then get responses based on survey type
-  const { data: responseData, isLoading: responseLoading, refetch: refetchResponse } = useApiQuery<SurveyResponse | null>(
-    ['survey-response', params.id],
+  const { data: responseData, isLoading: responseLoading, refetch: refetchResponse, error: responseError } = useApiQuery<SurveyResponse | null>(
+    ['survey-response', user?.id, params.id],
     () => {
       if (!assignmentData) return Promise.resolve(null);
 
       if (assignmentData.assignment.survey_type === 'volunteer') {
-        return api.get<SurveyResponse>(`/survey-responses/volunteer/assignment/${params.id}`);
+        return api.get<{surveyResponse?:SurveyResponse}>(`/survey-responses/volunteer/assignment/${params.id}`).then(data=>data.surveyResponse??null);
       } else if (assignmentData.assignment.survey_type === 'student') {
-        return api.get<SurveyResponse>(`/survey-responses/student/assignment/${params.id}`);
+        return api.get<{surveyResponse?:SurveyResponse}>(`/survey-responses/student/assignment/${params.id}`).then(data=>data.surveyResponse??null);
       }
       return Promise.resolve(null);
     },
     {
-      enabled: !!assignmentData,
+      enabled: Boolean(user?.id&&assignmentData&&!assignmentFetching&&!assignmentError),
+      retry: false,
     }
   );
 
-  const isLoading = assignmentLoading || responseLoading;
+  const isLoading = assignmentLoading || assignmentFetching || responseLoading;
 
   useEffect(() => {
     if (responseData?.responses) {
@@ -92,7 +96,7 @@ export default function SurveyResponsesPage() {
     );
   }
 
-  if (!assignmentData) {
+  if (assignmentError || !assignmentData) {
     return (
       <div className="max-w-3xl mx-auto">
         <Alert
@@ -114,6 +118,8 @@ export default function SurveyResponsesPage() {
       </div>
     );
   }
+
+  if(responseError)return <Alert type="error" title="Unable to load linked responses"><p>{responseError.message}</p><p className="mt-2">This does not mean that no survey answers were submitted.</p></Alert>;
 
   const assignment = assignmentData.assignment;
   const questions = assignmentData.questions || [];

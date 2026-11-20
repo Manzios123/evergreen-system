@@ -1,6 +1,7 @@
 // app/[locale]/volunteer/surveys/volunteer/page.tsx
 'use client'
 
+import { useAuth } from '@/components/providers/AuthProvider';
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
 import EmptyState from '@/components/ui/empty-state';
@@ -35,22 +36,25 @@ interface SurveyAssignment {
 }
 
 export default function VolunteerFeedbackPage() {
+  const {user}=useAuth();
   // Fetch survey assignments for the current volunteer
-  const { data: assignments, isLoading, error, refetch } = useApiQuery<SurveyAssignment[]>(
-    ['survey-assignments', 'volunteer'],
+  const { data: assignments, isLoading: initialLoading, isFetching, error, refetch } = useApiQuery<SurveyAssignment[]>(
+    ['survey-assignments', 'volunteer', user?.id],
     () => api.get<any[]>('/survey-assignments/volunteer').then(res => {
       // Transform the response to match frontend expectations
       return res.map(assignment => ({
         ...assignment,
         // Backend returns 1/0 for booleans, convert to boolean
-        completed: assignment.completed === 1 || assignment.completed === true,
+        completed: assignment.status === 'completed' || Boolean(assignment.completed_at) || assignment.completed === 1 || assignment.completed === true,
         // Ensure due_date is properly formatted
         due_date: assignment.due_date ? new Date(assignment.due_date).toISOString().split('T')[0] : null,
         // Add survey_type from assignment_type for consistency
         survey_type: assignment.assignment_type === 'volunteer_personal' ? 'volunteer' : 'student',
       }));
-    })
+    }),
+    {enabled:Boolean(user?.id),staleTime:0,gcTime:0,refetchOnMount:'always',refetchOnWindowFocus:'always',refetchInterval:15000,placeholderData:undefined,retry:false}
   );
+  const isLoading=initialLoading||isFetching;
 
   // Filter assignments by type
   const personalSurveys = assignments?.filter(
@@ -283,10 +287,10 @@ export default function VolunteerFeedbackPage() {
         <EmptyState
           icon={<ChatBubbleLeftIcon className="h-12 w-12 text-gray-400" />}
           title="No surveys available"
-          description="You don't have any surveys to complete at the moment. Surveys will be assigned when you join a pilot or complete activities."
+          description="You have no assigned surveys in the active pilot. Inactive-pilot surveys are hidden. Ask your coordinator if you need an assignment."
           action={{
-            label: 'Join a Pilot',
-            onClick: () => window.location.href = '/volunteer/pilots',
+            label: 'Reload surveys',
+            onClick: () => void refetch(),
           }}
         />
       )}
