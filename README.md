@@ -1,98 +1,82 @@
 # Evergreen
 
-**Monitoring and reporting for Roots & Shoots Rwanda.**
+### Monitoring and reporting for Roots & Shoots Rwanda
 
-Evergreen helps programme teams organise school activities, collect reports and surveys, manage supporting media, and review programme progress. It brings administrators, coordinators, facilitators, and volunteers into a shared monitoring workflow.
+Evergreen is a programme monitoring and reporting platform that helps teams coordinate school activities, document participation, collect feedback, and review progress. It brings school records, activity reports, surveys, and supporting media together in one organised workspace.
 
-This repository contains the Evergreen web frontend. It communicates with a separately managed backend API; the Cloudflare Worker, D1 database, and R2 storage configuration are not included in this frontend repository.
+Designed for administrators, coordinators, facilitators, and volunteers, Evergreen connects day-to-day programme delivery with the information needed for review and planning.
 
-## Features
+## Why Evergreen
 
-- Role-specific dashboards and navigation for programme teams.
-- School and contact management.
-- Pilot, activity, and assignment interfaces.
-- Activity reporting, participant information, and review workflows.
-- Survey templates, assignments, and response interfaces.
-- Supporting photo and media workflows.
-- Analytics, notifications, and data exports.
-- User administration and account setup interfaces.
-- Responsive layouts and locale routing for English, Kinyarwanda, and French.
+School programmes generate information across many activities, people, and locations. Evergreen gives teams a shared place to organise that information and follow work from assignment through reporting and review.
 
-Availability depends on the deployed frontend and backend versions, account permissions, assignments, and enabled features. Locale routing does not guarantee every screen is fully translated.
+The platform helps teams:
 
-## Technology
+- Keep school records and contact information organised.
+- Coordinate activities across participating schools and programme pilots.
+- Capture participation details and supporting evidence consistently.
+- Collect structured feedback through surveys.
+- Review submissions and follow programme progress.
+- Prepare information for reporting and planning.
 
-| Area | Tools |
+## What teams can do
+
+### Manage schools and programme pilots
+
+Maintain school profiles and contacts, organise programme pilots, and connect activities with their relevant school and programme context.
+
+### Coordinate activities
+
+Use activity templates and assignments to organise programme work. Give field teams a clear place to find relevant activities and record their delivery.
+
+### Record and review reports
+
+Document activities, participation, and supporting information. Submit reports for review and follow their status through the available reporting and approval workflows.
+
+### Collect survey responses
+
+Organise survey templates and assignments, capture responses, and review feedback alongside programme records.
+
+### Keep supporting media with the work
+
+Attach photos and other supporting media to relevant records so reviewers can access evidence in context.
+
+### Monitor progress and prepare exports
+
+Use dashboards, analytics, notifications, and exports to review programme information and support follow-up work.
+
+## Who it serves
+
+| Team member | Main focus |
 | --- | --- |
-| Application | Next.js 16, React 19, TypeScript |
-| Styling | Tailwind CSS 4 |
-| Forms and validation | React Hook Form, Zod |
-| Server-state queries | TanStack Query |
-| Charts | Recharts |
-| Localisation | next-intl |
+| Administrators | Programme oversight, user administration, and management of shared records and templates. |
+| Coordinators | School coordination, assignments, and review of programme activities and submissions. |
+| Facilitators and volunteers | Delivery of assigned activities, reporting, survey responses, and supporting evidence. |
 
-## Structure
+Available actions depend on the user's assigned role, responsibilities, and the features enabled for their programme.
 
-```text
-public/             Static assets and application icons
-src/app/            Application routes and locale-specific role interfaces
-src/components/     Shared and feature-specific UI components
-src/lib/            API clients, types, and utilities
-src/i18n/           Locale routing and localisation configuration
-package.json        Frontend dependencies and scripts
-```
+## A typical workflow
 
-## Local development
+1. **Organise:** establish the relevant school, contacts, and programme context.
+2. **Assign:** connect team members with activities or surveys.
+3. **Record:** capture activity details, participation, responses, and supporting media.
+4. **Review:** assess submissions through the applicable review workflow.
+5. **Follow up:** use dashboards and exports to inform reporting and future work.
 
-Use a maintainer-approved Node.js environment and the existing project dependencies. For work inside the parent Evergreen workspace, follow its AGENTS.md instructions, including restrictions on package-manager commands and dependency changes. A fresh dependency installation procedure should be agreed with the maintainer.
+## Built for everyday programme work
 
-Obtain the approved local connection settings and test account from the project maintainer. Keep environment files private. The frontend requires a compatible backend; it does not start backend services or create database records.
+Evergreen provides responsive layouts for desktop and mobile use, with role-specific navigation that helps each team member find the work relevant to them. Locale routing is configured for English, Kinyarwanda, and French; language coverage may vary by screen.
 
-With dependencies already available, run these commands from this repository's root:
+## About this repository
 
-```powershell
-node node_modules/next/dist/bin/next dev
-```
+This repository contains Evergreen's web interface, built with Next.js, React, TypeScript, and Tailwind CSS. Supporting services are maintained separately.
 
-Open the local URL printed by Next.js and visit `/en/login`. Use an account provisioned for the selected development environment.
+## Access and contributions
 
-For a production build and local serving of that build:
+Evergreen is intended for authorised programme users. Contact the project maintainer or programme administrator for account access, support, or approved development setup instructions.
 
-```powershell
-node node_modules/next/dist/bin/next build
-node node_modules/next/dist/bin/next start
-```
-
-Confirm the environment configuration with the maintainer before building. Never place secrets in browser-delivered configuration.
-
-## Verification
-
-For code changes, run the checks appropriate to the affected feature. With existing dependencies available, the frontend's configured linter can be invoked directly:
-
-```powershell
-node node_modules/eslint/bin/eslint.js .
-```
-
-In an isolated test environment, verify:
-
-- Login and navigation for the affected roles.
-- Correct school, pilot, and assignment visibility.
-- Activity and survey workflows, including validation failures.
-- Report submission and review where applicable.
-- Media access and relevant exports.
-- Mobile layouts and affected locale routes.
-- Backend rejection of unauthorised operations when access rules change.
-
-A hidden button is not a permission boundary. Role and assignment changes must be checked against backend validation as well as the UI.
-
-## Deployment and maintenance
-
-Deploy through the maintainer's approved frontend hosting workflow. Confirm the API origin, backend compatibility, environment configuration, and release checks before publishing. Building this frontend does not deploy the backend or migrate its database.
-
-Keep changes small and reviewable. Production D1 data is managed separately and is the source of truth; local data must not be used to overwrite it. Changes to roles, assignments, report ownership, media deletion, or database structure require coordinated backend review and the applicable backup and rollback plan.
-
-Do not commit credentials, local environment files, or private programme data. Report suspected security issues directly to the project maintainer without placing sensitive details in public issues.
+For a proposed improvement, describe the affected workflow, the problem, and the expected behaviour. Keep screenshots and examples free of personal information, credentials, and private programme records. Report security concerns directly to the maintainer.
 
 ## License
 
-No project-level license file was found in this repository during review. Confirm licensing with the project owner before redistributing the application. Dependency licenses do not establish the license of Evergreen itself.
+A project license has not yet been declared in this repository. Contact the project owner regarding permission to reuse or redistribute the code.
