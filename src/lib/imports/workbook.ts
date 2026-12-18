@@ -83,7 +83,10 @@ export function makeTemplate(spec: TemplateSpec): ArrayBuffer {
   const book = XLSX.utils.book_new();
   const guide=templateGuide(spec),fields=guide.fields;
   const data = XLSX.utils.aoa_to_sheet([fields.map(field => field.key)]);
-  for (const cell of Object.values(data)) if (cell && typeof cell === 'object' && 't' in cell) cell.z = '@';
+  for (let column = 0; column < fields.length; column++) {
+    const cell = data[XLSX.utils.encode_cell({r:0,c:column})];
+    if (cell) cell.z = '@';
+  }
   data['!cols'] = fields.map(() => ({wch:25}));
   XLSX.utils.book_append_sheet(book,data,'Data');
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(guide.instructions),'Instructions');

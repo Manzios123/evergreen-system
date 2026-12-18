@@ -207,7 +207,7 @@ export default function AdminUsersPage() {
             <button
               onClick={() => handleResetPassword(user.id)}
               className="inline-flex items-center justify-center rounded-md h-8 px-3 text-xs hover:bg-gray-100 hover:text-gray-900 text-gray-700"
-              disabled={resetPasswordMutation.isPending || usersData?.permissions?.manage_accounts === false}
+              disabled={resetPasswordMutation.isPending}
             >
               <KeyIcon className="h-4 w-4 mr-1" />
               Reset PW
