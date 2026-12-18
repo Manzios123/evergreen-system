@@ -124,7 +124,6 @@ export default function CoordinatorDashboardPage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-      <ScopedDataNotice context={dashboardData?.context} warnings={dashboardData?.warnings}/>
         {/* Stats Grid Skeleton */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -158,6 +157,7 @@ export default function CoordinatorDashboardPage() {
 
   return (
     <div className="dashboard-surface space-y-6">
+      <ScopedDataNotice context={dashboardData?.context} warnings={dashboardData?.warnings}/>
       {/* Welcome Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -336,7 +336,6 @@ export default function CoordinatorDashboardPage() {
 
         {/* Right Column - Quick Stats & Actions */}
         <div className="space-y-6">
-      <ScopedDataNotice context={dashboardData?.context} warnings={dashboardData?.warnings}/>
           {/* Quick Actions */}
           <Card>
             <div className="p-6">
