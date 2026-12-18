@@ -98,7 +98,7 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       { name: 'Exports', labelKey: 'exports', href: '/admin/exports', icon: ArrowDownTrayIcon },
       { name: 'Reports', labelKey: 'reports', href: '/admin/reports', icon: DocumentChartBarIcon },
       { name: 'Analytics', labelKey: 'analytics', href: '/admin/analytics', icon: ChartPieIcon },
-      ...(process.env.NEXT_PUBLIC_FEATURE_RELEASE_SETTINGS_UI_ENABLED==='true'?[{ name:'Settings',labelKey:'settings',href:'/admin/settings',icon:Cog6ToothIcon }]:[]),
+      { name:'Settings',labelKey:'settings',href:'/admin/settings',icon:Cog6ToothIcon },
     ],
     coordinator: [
       { name: 'Dashboard', labelKey: 'dashboard', href: '/coordinator/dashboard', icon: HomeIcon, exact: true },
@@ -239,27 +239,27 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
 
         {/* Bottom user section */}
         <div className="mt-auto pt-4 border-t border-gray-100">
-          {/* Profile link */}
-          <Link
-            href={profileHref}
-            title={collapsed ? displayName : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 mb-1 transition-all duration-150 group
-              ${pathname === profileHref
-                ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-                : 'text-gray-600 hover:text-green-700 hover:bg-gray-50 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-green-300'
-              }`}
-          >
-            <UserAvatar user={user} size="sm" />
-            {!collapsed && <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-gray-900 truncate dark:text-slate-100">
-                {displayName}
-              </p>
-              <p className="text-xs text-gray-400 truncate">
-                {secondaryText}
-              </p>
-            </div>}
-            {!collapsed && <Cog6ToothIcon className="h-4 w-4 text-gray-300 group-hover:text-green-500 shrink-0" />}
-          </Link>
+          {/* Profile and settings have separate destinations; no nested links. */}
+          <div className={`flex items-center gap-1 rounded-lg px-3 py-2.5 mb-1 transition-all duration-150 group
+            ${pathname === profileHref
+              ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300'
+              : 'text-gray-600 hover:text-green-700 hover:bg-gray-50 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-green-300'
+            }`}>
+            <Link href={profileHref} title={collapsed ? displayName : undefined}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600">
+              <UserAvatar user={user} size="sm" />
+              {!collapsed && <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-900 truncate dark:text-slate-100">{displayName}</p>
+                <p className="text-xs text-gray-400 truncate">{secondaryText}</p>
+              </div>}
+              {!collapsed && role !== 'admin' && <Cog6ToothIcon className="h-4 w-4 text-gray-300 group-hover:text-green-500 shrink-0" />}
+            </Link>
+            {!collapsed && role === 'admin' && <Link href={`/${locale}/admin/settings`}
+              title={tNav('settings')} aria-label={tNav('settings')}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-green-100 hover:text-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-green-300">
+              <Cog6ToothIcon className="h-4 w-4" />
+            </Link>}
+          </div>
 
           {/* Sign out */}
           <button

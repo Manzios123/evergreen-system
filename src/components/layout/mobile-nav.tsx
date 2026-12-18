@@ -23,6 +23,7 @@ const navigation = {
     { name: 'Exports', labelKey: 'exports', href: '/admin/exports' },
     { name: 'Reports', labelKey: 'reports', href: '/admin/reports' },
     { name: 'Analytics', labelKey: 'analytics', href: '/admin/analytics' },
+    { name: 'Settings', labelKey: 'settings', href: '/admin/settings' },
   ],
   coordinator: [
     { name: 'Dashboard', labelKey: 'dashboard', href: '/coordinator/dashboard' },
