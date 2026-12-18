@@ -1,4 +1,6 @@
 import { ApiError } from '@/lib/types'; // Assuming you have this type
+import {notifyPilotContextChange} from '../pilot-context-change';
+import {joinApiUrl} from './api-url';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 
@@ -10,9 +12,9 @@ export const apiRequest = async <T>(
 ): Promise<T> => {
   // Get token from localStorage - using 'token' as per your code
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-  
+
   // Construct URL with query parameters
-  let url = `${API_BASE_URL}${endpoint}`;
+  let url = joinApiUrl(API_BASE_URL,endpoint);
   if (params) {
     const queryString = new URLSearchParams(
       Object.entries(params).filter(([_, value]) => value !== undefined && value !== null)
@@ -24,7 +26,7 @@ export const apiRequest = async <T>(
 
   // Handle headers based on request body type
   const headers: HeadersInit = {};
-  
+
   // Only set Content-Type for JSON, not for FormData
   if (options.body && !(options.body instanceof FormData)) {
     if (typeof options.body === 'string') {
@@ -36,7 +38,7 @@ export const apiRequest = async <T>(
     // For requests without body or with other body types
     headers['Content-Type'] = 'application/json';
   }
-  
+
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -54,7 +56,7 @@ export const apiRequest = async <T>(
     // Handle non-JSON responses (like file downloads)
     const contentType = response.headers.get('content-type');
     const isJson = contentType?.includes('application/json');
-    
+
     if (!response.ok) {
       let errorData: any;
       if (isJson) {
@@ -62,7 +64,7 @@ export const apiRequest = async <T>(
       } else {
         errorData = { message: await response.text() };
       }
-      
+
       // Handle 401 Unauthorized - token expired or invalid
       if (response.status === 401) {
         // Clear invalid token
@@ -72,7 +74,7 @@ export const apiRequest = async <T>(
           // window.location.href = '/login';
         }
       }
-      
+
       throw {
         status: response.status,
         message: errorData.error || errorData.message || 'An error occurred',
@@ -86,8 +88,8 @@ export const apiRequest = async <T>(
     }
 
     // Handle file downloads
-    if (contentType?.includes('application/octet-stream') || 
-        contentType?.includes('text/csv')) {
+    if (contentType?.includes('application/octet-stream') ||
+        contentType?.includes('text/csv') || contentType?.includes('application/pdf') || /^image\/(png|jpeg|webp)(;|$)/i.test(contentType||'')) {
       return await response.blob() as T;
     }
 
@@ -106,13 +108,17 @@ export const apiRequest = async <T>(
       } as ApiError;
     }
     throw error;
+  } finally {
+    // An uncertain pilot mutation may also have committed. Discard cached
+    // operational data after either outcome instead of retaining old context.
+    if(endpoint.startsWith('/pilots')&&options.method&& !['GET','HEAD','OPTIONS'].includes(options.method.toUpperCase()))notifyPilotContextChange();
   }
 };
 
 // Helper method to serialize query parameters
 const serializeParams = (params: Record<string, any> | undefined): Record<string, any> | undefined => {
   if (!params) return undefined;
-  
+
   // If params has a 'params' key, use that as the actual params object
   if ('params' in params) {
     return params.params;
@@ -171,7 +177,7 @@ export const auth = {
       localStorage.setItem('token', token);
     }
   },
-  
+
   // Get current token
   getToken: (): string | null => {
     if (typeof window !== 'undefined') {
@@ -179,14 +185,14 @@ export const auth = {
     }
     return null;
   },
-  
+
   // Remove token (logout)
   clearToken: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('token');
     }
   },
-  
+
   // Check if user is logged in
   isAuthenticated: (): boolean => {
     if (typeof window !== 'undefined') {

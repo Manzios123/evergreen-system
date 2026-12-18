@@ -1,4 +1,5 @@
 'use client';
+import {ActivityLearningImages} from '@/components/activities/activity-learning-images';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -60,7 +61,7 @@ function ActivityLibrary({ actor, setup, reloadSetup }: { actor: string; setup: 
       <div><h1 className="text-2xl font-semibold">Activity library</h1><p className="mt-1 text-sm text-muted-foreground break-words">Reusable activities for {setup.pilot.name}. Creating an activity makes it available for assignment.</p></div>
       {!adding && <Button onClick={() => { setAdding(true); setError(''); setNotice(''); }}>Add activity</Button>}
     </div>
-    <Link href={`/${locale}/admin/imports`} className="inline-block rounded-md py-2 text-sm font-medium text-green-800 underline dark:text-green-300">Preview a spreadsheet import</Link>
+    <div className="flex flex-wrap gap-4"><Link href={`/${locale}/admin/imports`} className="inline-block rounded-md py-2 text-sm font-medium text-green-800 underline dark:text-green-300">Preview a spreadsheet import</Link><Link href={`/${locale}/admin/template-library`} className="inline-block rounded-md py-2 text-sm font-medium text-green-800 underline dark:text-green-300">Independent templates and published versions</Link></div>
     {notice && <Alert type="success" title="Activity saved">{notice}</Alert>}
     {adding && <Card className="p-4 sm:p-6">
       <h2 className="text-lg font-semibold">Add activity</h2>
@@ -82,7 +83,7 @@ function ActivityLibrary({ actor, setup, reloadSetup }: { actor: string; setup: 
     {library.isLoading ? <p role="status">Loading activities…</p> : library.error ? <Alert type="error" title="Library unavailable">{library.error.message}</Alert> : !templates.length ? <Card className="p-5"><p>No reusable activities are available for this pilot yet. Add the first activity above.</p></Card> : <div className="grid min-w-0 gap-4 md:grid-cols-2">{templates.map(item => <Card key={item.id} className="min-w-0 p-4 sm:p-5 break-words [overflow-wrap:anywhere]">
       <h3 className="font-semibold">{item.name}</h3><p className="mt-1 text-xs text-muted-foreground">{item.pilot_id ? setup.pilot.name : 'Shared activity'}</p><p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{item.purpose}</p>
       {item.duration_minutes != null && <p className="mt-3 text-sm">{item.duration_minutes} minutes</p>}
-      <details className="mt-3 text-sm"><summary className="cursor-pointer py-2 font-medium">View activity guidance</summary><dl className="mt-2 space-y-3">{item.materials_needed && <div><dt className="font-medium">Materials</dt><dd className="whitespace-pre-wrap text-muted-foreground">{item.materials_needed}</dd></div>}{item.facilitator_notes && <div><dt className="font-medium">Instructions</dt><dd className="whitespace-pre-wrap text-muted-foreground">{item.facilitator_notes}</dd></div>}{!!item.components?.length && <div><dt className="font-medium">Components</dt><dd className="text-muted-foreground">{item.components.map(c => c.name).join(', ')}</dd></div>}{!item.materials_needed && !item.facilitator_notes && !item.components?.length && <div className="text-muted-foreground">No additional guidance provided.</div>}</dl></details>
+      {process.env.NEXT_PUBLIC_ACTIVITY_IMAGES_UI_ENABLED==='true'&&<Link href={`/${locale}/admin/template-library?source=${encodeURIComponent(item.id)}`} className="inline-flex min-h-11 items-center text-sm underline">Publish an illustrated version</Link>}<details className="mt-3 text-sm"><summary className="cursor-pointer py-2 font-medium">View activity guidance</summary><ActivityLearningImages templateId={item.id}/><dl className="mt-2 space-y-3">{item.materials_needed && <div><dt className="font-medium">Materials</dt><dd className="whitespace-pre-wrap text-muted-foreground">{item.materials_needed}</dd></div>}{item.facilitator_notes && <div><dt className="font-medium">Instructions</dt><dd className="whitespace-pre-wrap text-muted-foreground">{item.facilitator_notes}</dd></div>}{!!item.components?.length && <div><dt className="font-medium">Components</dt><dd className="text-muted-foreground">{item.components.map(c => c.name).join(', ')}</dd></div>}{!item.materials_needed && !item.facilitator_notes && !item.components?.length && <div className="text-muted-foreground">No additional guidance provided.</div>}</dl></details>
     </Card>)}</div>}
   </div>;
 }

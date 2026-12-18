@@ -1,6 +1,7 @@
 // app/[locale]/admin/dashboard/page.tsx
 'use client';
 
+import ScopedDataNotice from '@/components/schools/scoped-data-notice';
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -124,9 +125,12 @@ type AdminDashboardData = {
   schools: SchoolsData;
   recentActivity: RecentActivity[];
   summary: Summary;
+  context?: {scope:string;pilot:{id:string;name:string}|null};
+  warnings?: string[];
 };
 
 export default function AdminDashboardPage() {
+  const { user } = useAuth();
   // Fetch admin dashboard data with the correct type
   const {
     data: dashboardData,
@@ -134,8 +138,9 @@ export default function AdminDashboardPage() {
     error,
     refetch
   } = useApiQuery<AdminDashboardData>(
-    ['admin-dashboard'],
-    () => api.get('/dashboard/admin')
+    ['admin-dashboard', process.env.NEXT_PUBLIC_API_BASE_URL, user?.id],
+    () => api.get('/dashboard/admin'),
+    {enabled:!!user,placeholderData:undefined,retry:false,staleTime:0,refetchOnMount:'always'}
   );
 
   // Calculate derived stats
@@ -160,7 +165,7 @@ export default function AdminDashboardPage() {
     };
   }, [dashboardData]);
 
-  const { user } = useAuth();
+
   const params = useParams();
   const locale = (params?.locale as string) || 'en';
 
@@ -264,12 +269,13 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      <ScopedDataNotice context={dashboardData?.context} warnings={dashboardData?.warnings}/>
       {/* System Health Banner */}
       {dashboardData?.summary && (
         <Alert
-          title={`System Health: ${healthStatus.label}`}
+          title={dashboardData.context?.scope === 'school' ? 'Active pilot scope' : `System Health: ${healthStatus.label}`}
           type={
-            dashboardData.summary.systemHealth === 'operational' ? 'success' :
+            dashboardData.context?.scope === 'school' ? 'info' : dashboardData.summary.systemHealth === 'operational' ? 'success' :
             dashboardData.summary.systemHealth === 'degraded' ? 'warning' : 'error'
           }
         >

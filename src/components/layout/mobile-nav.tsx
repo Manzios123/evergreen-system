@@ -2,6 +2,7 @@
 'use client';
 
 import { Fragment } from 'react';
+import {useEarlyAccess,earlyAccessPage} from '@/components/features/early-access';
 import { Dialog, Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
@@ -90,6 +91,7 @@ function UserAvatar({ user }: { user: any }) {
 export default function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  const early=useEarlyAccess();
   const params = useParams();
   const locale = params.locale as string;
   const tNav = useTranslations('navigation');
@@ -97,7 +99,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
 
   if (!user) return null;
 
-  const userNav = navigation[user.role as keyof typeof navigation] || [];
+  const userNav = (navigation[user.role as keyof typeof navigation] || []).filter(item=>early.visible||!earlyAccessPage(item.href));
   const profileHref = `/${locale}/${user.role}/profile`;
   const displayName = user.full_name || user.name || user.email || user.phone || 'User';
   const secondaryText = user.email || user.phone || tLayout('profileSettings');

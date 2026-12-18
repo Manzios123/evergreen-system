@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import Link from 'next/link';
+import {SchoolSurveyAnalytics} from '@/components/surveys/school-survey-analytics';
 import {
   ArrowDownTrayIcon,
   BuildingLibraryIcon,
@@ -101,6 +102,8 @@ const METADATA_QUESTION_PATTERNS = [
 
 const USEFUL_QUESTION_TYPES = new Set([
   'agree_disagree_unsure',
+  'likert_agreement',
+  'dropdown',
   'single_choice',
   'multiple_choice',
   'yes_no',
@@ -315,6 +318,8 @@ export default function AdminAnalyticsPage() {
           setError('Unable to load analytics right now.');
         } else if (failedSections > 0) {
           setError('Some analytics sections could not be loaded.');
+        } else if ([overviewResult, templatesResult, questionsResult].some(result => result.status === 'fulfilled' && Boolean(result.value.warnings?.length))) {
+          setError('Some analytics data is unavailable. Totals and charts may be incomplete.');
         }
       } finally {
         if (isMounted) setIsLoading(false);
@@ -394,6 +399,8 @@ export default function AdminAnalyticsPage() {
         </Link>
       </div>
 
+      <SchoolSurveyAnalytics />
+      <p className="text-sm text-muted-foreground">Legacy analytics below cover existing assignments and answers. Task completion excludes cancelled assignments; school grouping uses current staff links, not verified historical ownership. It does not measure required-person compliance. School survey records are reported separately when enabled.</p>
       <Card>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
@@ -401,7 +408,7 @@ export default function AdminAnalyticsPage() {
               label="Pilot"
               value={draftFilters.pilot_id || ''}
               options={filterOptions.pilots || []}
-              allLabel="All pilots"
+              allLabel="Active pilot"
               onChange={(value) => updateDraftFilter('pilot_id', value)}
             />
             <FilterSelect
@@ -475,9 +482,9 @@ export default function AdminAnalyticsPage() {
         <>
           <section className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <KpiCard title="Total Templates" value={formatNumber(kpis.totalTemplates)} icon={DocumentTextIcon} accent="bg-green-50 text-green-700" />
-            <KpiCard title="Assignments" value={formatNumber(kpis.totalAssignments)} icon={UsersIcon} accent="bg-blue-50 text-blue-700" />
+            <KpiCard title="Legacy Tasks (non-cancelled)" value={formatNumber(kpis.totalAssignments)} icon={UsersIcon} accent="bg-blue-50 text-blue-700" />
             <KpiCard title="Submissions" value={formatNumber(kpis.totalSubmissions)} icon={ClipboardDocumentCheckIcon} accent="bg-emerald-50 text-emerald-700" />
-            <KpiCard title="Completion Rate" value={formatPercent(kpis.completionRate)} icon={ChartBarIcon} accent="bg-lime-50 text-lime-700" />
+            <KpiCard title="Legacy Task Completion" value={formatPercent(kpis.completionRate)} icon={ChartBarIcon} accent="bg-lime-50 text-lime-700" />
             <KpiCard title="Pending" value={formatNumber(kpis.pendingSubmissions)} icon={ClockIcon} accent="bg-orange-50 text-orange-700" />
             <KpiCard title="Active Schools" value={formatNumber(kpis.activeSchools)} icon={BuildingLibraryIcon} accent="bg-teal-50 text-teal-700" />
           </section>
@@ -531,7 +538,7 @@ export default function AdminAnalyticsPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                         <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                         <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                        <Tooltip />
+                        <Tooltip contentStyle={{ backgroundColor: 'var(--card)', color: 'var(--card-foreground)', border: '1px solid var(--border)' }} labelStyle={{ color: 'var(--card-foreground)' }} itemStyle={{ color: 'var(--card-foreground)' }} />
                         <Line type="monotone" dataKey="submissions" stroke="#15803d" strokeWidth={2} dot={false} />
                         <Line type="monotone" dataKey="movingAverage" stroke="#2563eb" strokeWidth={2} dot={false} strokeDasharray="4 4" />
                       </LineChart>
@@ -649,7 +656,7 @@ export default function AdminAnalyticsPage() {
             </Card>
 
             <Card className="xl:col-span-2">
-              <CardHeader title="Completion by School / Group" />
+              <CardHeader title="Legacy Tasks by Current School" />
               <CardContent className="min-h-0">
                 {namedCompletionBySchool.length === 0 ? (
                   <div className="py-8 text-sm text-gray-500">No school or group completion data yet.</div>
@@ -723,7 +730,7 @@ export default function AdminAnalyticsPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                         <XAxis dataKey="type" tick={{ fontSize: 11 }} />
                         <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                        <Tooltip />
+                        <Tooltip contentStyle={{ backgroundColor: 'var(--card)', color: 'var(--card-foreground)', border: '1px solid var(--border)' }} labelStyle={{ color: 'var(--card-foreground)' }} itemStyle={{ color: 'var(--card-foreground)' }} />
                         <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                           {cleanQuestions.map((question, index) => (
                             <Cell key={`${question.question_id}-${index}`} fill={index % 2 === 0 ? '#16a34a' : '#2563eb'} />

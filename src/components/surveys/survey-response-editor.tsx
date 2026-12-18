@@ -12,6 +12,8 @@ import Button from '@/components/ui/button';
 import Alert from '@/components/ui/alert';
 import { api } from '@/lib/api/api';
 import { CheckCircleIcon, PencilIcon } from '@heroicons/react/24/outline';
+import {SurveyQuestionField} from './survey-question-field';
+import {customQuestionChoices} from '@/lib/surveys/question-presentation';
 
 export interface SurveyResponseQuestion {
   id: string;
@@ -105,6 +107,7 @@ export default function SurveyResponseEditor({
   const renderEditField = (question: SurveyResponseQuestion) => {
     const value = editedResponses[question.id];
     const options = parseOptions(question.options);
+    if(['single_choice','multiple_choice','dropdown'].includes(question.question_type)&&customQuestionChoices(question.options).length)return <SurveyQuestionField question={{...question,is_required:false}} name={`edit-${question.id}`} value={value} onChange={value=>handleFieldChange(question.id,value)} disabled={isSaving}/>;
 
     if (question.question_type === 'media') {
       return (
@@ -129,7 +132,7 @@ export default function SurveyResponseEditor({
       );
     }
 
-    if (['single_choice', 'radio', 'select', 'yes_no', 'choice'].includes(question.question_type) && options.length > 0) {
+    if (['single_choice', 'dropdown', 'radio', 'select', 'yes_no', 'choice'].includes(question.question_type) && options.length > 0) {
       return (
         <select
           value={typeof value === 'string' ? value : ''}

@@ -169,8 +169,7 @@ export default function AdminExportsPage() {
       let result: Blob | any;
       const timestamp = new Date().toISOString().slice(0, 10);
 
-      // Only the 'all'/'full_backup' type below ever passes 'xlsx' - the rest of these
-      // endpoints only support csv/json, hence the narrowing cast.
+      // CSV/JSON endpoints share this path with the dedicated survey workbook.
       const csvOrJsonFormat = format === 'xlsx' ? 'json' : format;
 
       switch (type) {
@@ -204,12 +203,6 @@ export default function AdminExportsPage() {
         case 'activities-detailed':
           result = await exportsApi.exportActivitiesDetailed(options);
           break;
-        case 'full_backup':
-        case 'all':
-          result = format === 'xlsx'
-            ? await exportsApi.exportAllWorkbook(options)
-            : await exportsApi.exportAll(params, format);
-          break;
         default:
           throw new Error(`Unsupported export type: ${type}`);
       }
@@ -218,9 +211,7 @@ export default function AdminExportsPage() {
       const extension = isXlsx ? 'xlsx' : (format === 'csv' ? 'csv' : 'json');
       const filename = type === 'survey-matrix'
         ? `survey-matrix-by-template-${timestamp}.xlsx`
-        : (type === 'all' && format === 'xlsx')
-          ? `full-backup-${timestamp}.xlsx`
-          : `${type}-export-${timestamp}.${extension}`;
+        : `${type}-export-${timestamp}.${extension}`;
 
       // Export API returns a Blob for both CSV and JSON so protected downloads keep Authorization headers.
       if (result instanceof Blob) {
@@ -257,14 +248,6 @@ export default function AdminExportsPage() {
       setIsCreatingExport(false);
       setSelectedExportType('');
       setSelectedFormat('');
-    }
-  };
-
-  const handleFullBackup = (format: 'json' | 'csv' | 'xlsx') => {
-    if (window.confirm('Full system backup will export all data. This may take a while. Continue?')) {
-      handleExport('all', format, {
-        compress: true,
-      });
     }
   };
 
@@ -343,14 +326,6 @@ export default function AdminExportsPage() {
   );
 
   const exportTypes: ExportTypeItem[] = [
-    {
-      id: 'all',
-      label: 'Full System Backup',
-      icon: CircleStackIcon,
-      color: 'bg-red-100 text-red-600',
-      description: 'Complete database backup including all data',
-      requiresConfirmation: true,
-    },
     {
       id: 'activities',
       label: 'All Activities',
@@ -480,7 +455,7 @@ export default function AdminExportsPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">System Exports</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Export system-wide data for backup, analysis, and reporting
+            Download activity, survey and directory reports
           </p>
         </div>
         <div className="w-full sm:w-64">
@@ -496,7 +471,7 @@ export default function AdminExportsPage() {
         type="warning"
         title="Large Data Exports"
       >
-        Full system backups and large data exports may take several minutes to process. Please schedule these during off-peak hours.
+        Large reports may take time to prepare. Apply relevant filters before downloading.
       </Alert>
 
       {/* Export Filters */}
@@ -646,33 +621,6 @@ export default function AdminExportsPage() {
                     >
                       Unavailable
                     </Button>
-                  ) : exportTypeItem.id === 'all' ? (
-                    <div className="grid grid-cols-3 gap-2">
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={() => handleFullBackup('json')}
-                        loading={isCreatingExport && selectedExportType === exportTypeItem.id}
-                      >
-                        JSON
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={() => handleFullBackup('csv')}
-                        loading={isCreatingExport && selectedExportType === exportTypeItem.id}
-                      >
-                        CSV
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={() => handleFullBackup('xlsx')}
-                        loading={isCreatingExport && selectedExportType === exportTypeItem.id}
-                      >
-                        Excel
-                      </Button>
-                    </div>
                   ) : exportTypeItem.csvOnly ? (
                     <Button
                       variant="default"
@@ -737,7 +685,7 @@ export default function AdminExportsPage() {
             <div className="bg-yellow-50 p-4 rounded-md">
               <h3 className="font-medium text-yellow-900 mb-2">Permissions:</h3>
               <ul className="list-disc list-inside space-y-1">
-                <li>Only administrators can export user data and full system backups</li>
+                <li>Only administrators can export the user directory</li>
                 <li>Coordinators can export data for their assigned pilots only</li>
                 <li>Volunteers have access to their own data only</li>
               </ul>

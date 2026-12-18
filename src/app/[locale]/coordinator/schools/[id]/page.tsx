@@ -1,4 +1,6 @@
 'use client';
+import {SchoolPicture} from '@/components/schools/school-picture';
+import {SchoolPictureEditor} from '@/components/schools/school-picture-editor';
 
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
@@ -239,6 +241,7 @@ export default function SchoolDetailsPage() {
         </div>
       </div>
 
+      <SchoolPictureEditor kind="school" id={school.id} name={school.name}/>
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4">
@@ -449,7 +452,7 @@ export default function SchoolDetailsPage() {
             <DataTable
                 data={contacts}
                 columns={[
-                  { key: 'name', header: 'Name', render: (contact: SchoolContact) => <><div className="font-medium text-gray-900">{contact.name}</div></> },
+                  { key: 'name', header: 'Name', render: (contact: SchoolContact) => <><div className="flex min-w-0 items-center gap-3"><SchoolPicture kind="contact" id={contact.id} name={contact.name}/><div className="min-w-0 break-words font-medium text-gray-900">{contact.name}</div></div></> },
                   { key: 'role', header: 'Role', render: (contact: SchoolContact) => <>{contact.role}</> },
                   {
                     key: 'contact', header: 'Contact info', render: (contact: SchoolContact) => <><div className="space-y-1">

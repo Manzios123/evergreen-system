@@ -1,4 +1,5 @@
 'use client';
+import {SchoolPicture} from '@/components/schools/school-picture';
 
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
@@ -10,7 +11,7 @@ import SkeletonLoader from '@/components/ui/skeleton-loader';
 import Alert from '@/components/ui/alert';
 import { useApiQuery, useApiMutation } from '@/lib/hooks/use-api';
 import { School, SchoolContact } from '@/lib/types';
-import { schoolsApi } from '@/lib/api/schools';
+import { schoolsApi, SchoolDirectoryContext } from '@/lib/api/schools';
 import {
   BuildingOfficeIcon,
   MapPinIcon,
@@ -27,9 +28,11 @@ import {
 } from '@heroicons/react/24/outline';
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider'; // Fixed import path
 
 export default function AdminSchoolsPage() {
+  const { locale } = useParams<{locale:string}>();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState<string>('active');
   const [selectedSchool, setSelectedSchool] = useState<School | null>(null);
@@ -37,28 +40,32 @@ export default function AdminSchoolsPage() {
   const [primaryContacts, setPrimaryContacts] = useState<Record<string, SchoolContact | null>>({});
 
   const { user } = useAuth();
+  useEffect(()=>{setPrimaryContacts({})},[user?.id]);
 
   // Fix: Update the useApiQuery to return the correct type
-  const { 
-    data: schoolsResponse, 
-    isLoading, 
-    error, 
-    refetch 
-  } = useApiQuery<{ data: School[]; count: number }>(
-    ['schools', searchTerm, activeFilter],
+  const {
+    data: schoolsResponse,
+    isLoading,
+    error,
+    refetch
+  } = useApiQuery<{ data: School[]; count: number; context?: SchoolDirectoryContext }>(
+    ['schools',process.env.NEXT_PUBLIC_API_BASE_URL,user?.id, searchTerm, activeFilter],
     async () => {
       const response = await schoolsApi.getSchools({
         search: searchTerm,
         isActive: activeFilter === 'all' ? undefined : activeFilter === 'active',
         limit: 100
       });
-      
+
+      if(!response.success)throw new Error(response.message||'Unable to load schools');
       // Transform the response to match the expected type
       return {
         data: response.data || [],
+        context:response.context,
         count: response.data?.length || 0
       };
-    }
+    },
+    {enabled:!!user,placeholderData:undefined,retry:false,staleTime:0,refetchOnMount:'always'}
   );
 
   // Delete school mutation
@@ -70,7 +77,8 @@ export default function AdminSchoolsPage() {
   useEffect(() => {
     const fetchContacts = async () => {
       if (!schoolsResponse?.data) return;
-      
+      if(schoolsResponse.context?.contactsIncluded){setPrimaryContacts(Object.fromEntries(schoolsResponse.data.map(s=>[s.id,s.primary_contact||null])));return;}
+
       const contacts: Record<string, SchoolContact | null> = {};
       for (const school of schoolsResponse.data) {
         try {
@@ -88,9 +96,9 @@ export default function AdminSchoolsPage() {
 
   const handleDelete = async () => {
     if (!selectedSchool || !selectedSchool.id) return;
-    
+
     try {
-      await deleteMutation.mutateAsync(selectedSchool.id);
+      const result=await deleteMutation.mutateAsync(selectedSchool.id); if(!result.success)throw new Error(result.message||'School archival was not confirmed');
       refetch();
       setShowDeleteDialog(false);
       setSelectedSchool(null);
@@ -106,9 +114,7 @@ export default function AdminSchoolsPage() {
       sortable: true,
       render: (school: School) => (
         <div className="flex items-start">
-          <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center mr-3 shrink-0">
-            <BuildingOfficeIcon className="h-5 w-5 text-blue-600" />
-          </div>
+          <span className="mr-3 inline-flex shrink-0"><SchoolPicture id={school.id} name={school.name}/></span>
           <div className="min-w-0 flex-1">
             <p className="font-medium text-gray-900 truncate">{school.name}</p>
             {school.address && (
@@ -130,13 +136,13 @@ export default function AdminSchoolsPage() {
       key: 'contact',
       header: 'Primary Contact',
       render: (school: School) => {
-        const contact = primaryContacts[school.id];
+        const contact = school.primary_contact !== undefined ? school.primary_contact : primaryContacts[school.id];
         if (!contact) {
           return <span className="text-sm text-gray-400">No contact</span>;
         }
         return (
           <div className="space-y-1">
-            <p className="text-sm text-gray-900">{contact.name}</p>
+            <div className="flex min-w-0 items-center gap-2"><SchoolPicture kind="contact" id={contact.id} name={contact.name} size={32}/><p className="min-w-0 break-words text-sm text-gray-900">{contact.name}</p></div>
             {contact.email && (
               <div className="flex items-center text-xs text-gray-500">
                 <EnvelopeIcon className="h-3 w-3 mr-1" />
@@ -177,7 +183,7 @@ export default function AdminSchoolsPage() {
       header: 'Actions',
       render: (school: School) => (
         <div className="flex space-x-1">
-          <Link href={`/coordinator/schools/${school.id}`} className="inline-flex">
+          <Link href={`/${locale}/coordinator/schools/${school.id}`} className="inline-flex">
             <Button
               size="sm"
               variant="ghost"
@@ -185,11 +191,12 @@ export default function AdminSchoolsPage() {
               title="View details"
             />
           </Link>
-          <Link href={`/coordinator/schools/${school.id}/edit`} className="inline-flex">
+          <Link href={`/${locale}/coordinator/schools/${school.id}/edit`} className="inline-flex">
             <Button
               size="sm"
               variant="ghost"
               icon={<PencilIcon className="h-4 w-4" />}
+              disabled={school.permissions?.can_edit === false}
               title="Edit school"
             />
           </Link>
@@ -201,6 +208,7 @@ export default function AdminSchoolsPage() {
               setSelectedSchool(school);
               setShowDeleteDialog(true);
             }}
+            disabled={school.permissions?.can_archive === false}
             title="Delete school"
           />
         </div>
@@ -225,8 +233,8 @@ export default function AdminSchoolsPage() {
 
     const totalSchools = schools.length;
     const activeSchools = schools.filter(s => s.is_active).length;
-    const schoolsWithContacts = schools.filter(s => primaryContacts[s.id]).length;
-    
+    const schoolsWithContacts = schools.filter(s => s.contact_count !== undefined ? s.contact_count > 0 : primaryContacts[s.id]).length;
+
     // Count by province
     const provinces = schools.reduce((acc, school) => {
       const province = school.province || 'Unknown';
@@ -293,17 +301,17 @@ export default function AdminSchoolsPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Schools</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Manage all schools in the system
+            View your current schools and responsibilities
           </p>
         </div>
-        <Link href="/en/coordinator/schools/new">
+        <div className="flex flex-wrap items-center gap-3"><Link className="inline-flex min-h-11 items-center text-sm underline" href={`/${locale}/coordinator/school-help`}>Temporary school help</Link>{schoolsResponse?.context?.scope !== 'school' && <Link href={`/${locale}/coordinator/schools/new`}>
           <Button
             variant="default"
             icon={<PlusIcon className="h-5 w-5" />}
           >
             Add School
           </Button>
-        </Link>
+        </Link>}</div>
       </div>
 
       {/* Stats Cards */}
@@ -320,7 +328,7 @@ export default function AdminSchoolsPage() {
               <BuildingOfficeIcon className="h-8 w-8 text-gray-300" />
             </div>
           </Card>
-          
+
           <Card className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -332,7 +340,7 @@ export default function AdminSchoolsPage() {
               <CheckCircleIcon className="h-8 w-8 text-green-300" />
             </div>
           </Card>
-          
+
           <Card className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -344,7 +352,7 @@ export default function AdminSchoolsPage() {
               <UsersIcon className="h-8 w-8 text-blue-300" />
             </div>
           </Card>
-          
+
           <Card className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -430,7 +438,7 @@ export default function AdminSchoolsPage() {
               : "You haven't added any schools to the system yet."
           }
           action={
-            !searchTerm && activeFilter === 'active'
+            schoolsResponse?.context?.scope !== 'school' && !searchTerm && activeFilter === 'active'
               ? {
                   label: 'Add Your First School',
                   onClick: () => window.location.href = '/coordinator/schools/new',

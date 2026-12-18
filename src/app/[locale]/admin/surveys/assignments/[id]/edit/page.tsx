@@ -17,8 +17,10 @@ import {
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
+import {LegacyAssignmentEditor} from '@/components/surveys/legacy-assignment-editor';
 
 interface SurveyAssignment {
+  edit_contract?: any;
   id: string;
   survey_template_id: string;
   assigned_to_user_id: string | null;
@@ -45,6 +47,7 @@ function normalizeAssignment(response: SurveyAssignment | { assignment?: Partial
   const base = ((response as any).assignment || response) as Partial<SurveyAssignment>;
   return {
     id: textOr(base.id, ''),
+    edit_contract: base.edit_contract,
     survey_template_id: textOr(base.survey_template_id, ''),
     assigned_to_user_id: base.assigned_to_user_id || null,
     assigned_to_pilot_id: base.assigned_to_pilot_id || null,
@@ -132,6 +135,8 @@ export default function EditAssignmentPage() {
       [name]: value,
     }));
   };
+
+  if(assignment?.edit_contract&&id)return <LegacyAssignmentEditor assignmentId={id} initial={assignment}/>;
 
   if (isLoading) {
     return (

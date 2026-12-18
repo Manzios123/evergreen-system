@@ -1,6 +1,7 @@
 // app/[locale]/coordinator/volunteers/page.tsx
 'use client';
 
+import { ProfileAvatar } from '@/components/profile/profile-avatar';
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
 import DataTable from '@/components/ui/data-table';
@@ -12,6 +13,7 @@ import SkeletonLoader from '@/components/ui/skeleton-loader';
 import Alert from '@/components/ui/alert';
 import { useApiQuery, useApiMutation } from '@/lib/hooks/use-api';
 import { User, Pilot } from '@/lib/types';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { api } from '@/lib/api'; // Add this import
 import {
   UserIcon,
@@ -45,6 +47,7 @@ interface UserWithPilot extends User {
 
 // Define API response type to match backend
 interface UsersApiResponse {
+  permissions?:{manage_accounts:boolean};
   users: UserWithPilot[];
   total: number;
   page: number;
@@ -52,6 +55,7 @@ interface UsersApiResponse {
 }
 
 export default function AdminUsersPage() {
+  const {user:viewer}=useAuth();
   const router = useRouter();
   const params = useParams();
   const locale = (params?.locale as string) || 'en';
@@ -68,12 +72,13 @@ export default function AdminUsersPage() {
     error,
     refetch
   } = useApiQuery<UsersApiResponse>(
-    ['users', searchTerm, roleFilter, statusFilter],
+    ['users',process.env.NEXT_PUBLIC_API_BASE_URL,viewer?.id, searchTerm, roleFilter, statusFilter],
     () => api.get('/users', {
       search: searchTerm,
       role: roleFilter !== 'all' ? roleFilter : undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
-    })
+    }),
+    {enabled:!!viewer,placeholderData:undefined,retry:false,staleTime:0,refetchOnMount:'always'}
   );
 
   // Delete user mutation
@@ -116,11 +121,7 @@ export default function AdminUsersPage() {
       sortable: true,
       render: (user: UserWithPilot) => (
         <div className="flex items-center">
-          <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center mr-3">
-            <span className="text-gray-600 font-medium text-sm">
-              {(user.name || user.full_name || 'U').charAt(0)}
-            </span>
-          </div>
+          <span className="mr-3 inline-flex shrink-0"><ProfileAvatar user={user} size={40} /></span>
           <div>
             <p className="font-medium text-gray-900">{user.name || user.full_name}</p>
             <p className="text-sm text-gray-500">{user.email}</p>
@@ -195,23 +196,24 @@ export default function AdminUsersPage() {
             View
           </button>
           <button
+            disabled={usersData?.permissions?.manage_accounts === false}
             onClick={() => router.push(`/${locale}/coordinator/volunteers/${user.id}/edit`)}
             className="inline-flex items-center justify-center rounded-md h-8 px-3 text-xs hover:bg-gray-100 hover:text-gray-900 text-gray-700"
           >
             <PencilIcon className="h-4 w-4 mr-1" />
             Edit
           </button>
-          {user.role !== 'admin' && (
+          {user.role !== 'admin' && usersData?.permissions?.manage_accounts !== false && (
             <button
               onClick={() => handleResetPassword(user.id)}
               className="inline-flex items-center justify-center rounded-md h-8 px-3 text-xs hover:bg-gray-100 hover:text-gray-900 text-gray-700"
-              disabled={resetPasswordMutation.isPending}
+              disabled={resetPasswordMutation.isPending || usersData?.permissions?.manage_accounts === false}
             >
               <KeyIcon className="h-4 w-4 mr-1" />
               Reset PW
             </button>
           )}
-          {user.role !== 'admin' && (
+          {user.role !== 'admin' && usersData?.permissions?.manage_accounts !== false && (
             <button
               onClick={() => {
                 setSelectedUser(user);
@@ -313,10 +315,11 @@ export default function AdminUsersPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Volunteers & Facilitators</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Manage volunteers, facilitators, and their permissions
+            View staff linked to your current school responsibilities
           </p>
         </div>
         <button
+          disabled={usersData?.permissions?.manage_accounts === false}
           onClick={() => router.push(`/${locale}/coordinator/volunteers/new`)}
           className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
         >
@@ -460,7 +463,7 @@ export default function AdminUsersPage() {
               : "You haven't added any volunteers or facilitators yet."
           }
           action={
-            !searchTerm && roleFilter === 'all' && statusFilter === 'all'
+            usersData?.permissions?.manage_accounts !== false && !searchTerm && roleFilter === 'all' && statusFilter === 'all'
               ? {
                   label: 'Add Your First User',
                   onClick: () => router.push(`/${locale}/coordinator/volunteers/new`),

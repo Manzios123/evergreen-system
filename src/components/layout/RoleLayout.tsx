@@ -3,7 +3,9 @@
 
 import { useAuth } from '@/components/providers/AuthProvider'; // Changed import
 import Sidebar from './Sidebar';
+import {EarlyAccessProvider,EarlyAccessRoute} from '@/components/features/early-access';
 import Header from './Header';
+import {SchoolReleaseNotice} from '@/components/features/school-release-notice';
 import MobileNav from './mobile-nav';
 import { useParams, useRouter } from 'next/navigation'; // Add this
 import { useEffect, useState } from 'react';
@@ -76,7 +78,7 @@ export default function RoleLayout({ children, role }: RoleLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-slate-950 dark:text-gray-100">
+    <EarlyAccessProvider><div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-slate-950 dark:text-gray-100">
       <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
       <div className={`hidden lg:fixed lg:inset-y-0 lg:z-50 lg:flex lg:flex-col ${sidebarCollapsed ? 'lg:w-20' : 'lg:w-72'}`}>
         <Sidebar
@@ -95,10 +97,11 @@ export default function RoleLayout({ children, role }: RoleLayoutProps) {
         
         <main className="min-w-0 py-5 sm:py-8">
           <div className="px-4 sm:px-6 lg:px-8">
-            {children}
+            <SchoolReleaseNotice/>
+            <EarlyAccessRoute>{children}</EarlyAccessRoute>
           </div>
         </main>
       </div>
-    </div>
+    </div></EarlyAccessProvider>
   );
 }

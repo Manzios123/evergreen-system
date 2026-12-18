@@ -1,6 +1,9 @@
 // app/[locale]/volunteer/surveys/assignment/[id]/responses/page.tsx
 'use client';
 
+import {SurveyQuestionField} from '@/components/surveys/survey-question-field';
+import {customQuestionChoices} from '@/lib/surveys/question-presentation';
+
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useParams } from 'next/navigation';
 
@@ -181,6 +184,7 @@ export default function SurveyResponsesPage() {
   const renderEditField = (question: SurveyQuestion) => {
     const value = editedResponses[question.id];
     const options = parseOptions(question.options);
+    if(['single_choice','multiple_choice','dropdown'].includes(question.question_type)&&customQuestionChoices(question.options).length)return <SurveyQuestionField question={{...question,is_required:false}} name={`edit-${question.id}`} value={value} onChange={value=>handleFieldChange(question.id,value)} disabled={isSaving}/>;
 
     if (question.question_type === 'media') {
       return (
@@ -205,7 +209,7 @@ export default function SurveyResponsesPage() {
       );
     }
 
-    if (['single_choice', 'radio', 'select', 'yes_no', 'choice'].includes(question.question_type) && options.length > 0) {
+    if (['single_choice', 'dropdown', 'radio', 'select', 'yes_no', 'choice'].includes(question.question_type) && options.length > 0) {
       return (
         <select
           value={typeof value === 'string' ? value : ''}

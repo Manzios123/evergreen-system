@@ -3,7 +3,8 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
+import {PILOT_CONTEXT_EVENT,PILOT_CONTEXT_STORAGE} from '@/lib/pilot-context-change';
 
 export default function ReactQueryProvider({ 
   children 
@@ -21,6 +22,7 @@ export default function ReactQueryProvider({
     },
   }));
 
+  useEffect(()=>{const reset=()=>{void queryClient.resetQueries({}, {cancelRefetch:true})};const otherTab=(event:StorageEvent)=>{if(event.key===PILOT_CONTEXT_STORAGE)reset()};window.addEventListener(PILOT_CONTEXT_EVENT,reset);window.addEventListener('storage',otherTab);return()=>{window.removeEventListener(PILOT_CONTEXT_EVENT,reset);window.removeEventListener('storage',otherTab)}},[queryClient]);
   return (
     <QueryClientProvider client={queryClient}>
       {children}

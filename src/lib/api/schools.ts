@@ -1,6 +1,8 @@
 // lib/api/schools.ts - UPDATED VERSION
 import { api, apiRequest } from './api';
 import { School, SchoolContact, ApiResponse, PaginationParams } from '@/lib/types';
+export interface SchoolDirectoryContext{scope:'school';pilot:{id:string;name:string}|null;contactsIncluded:boolean}
+export interface SchoolDirectoryResponse extends ApiResponse<School[]>{context?:SchoolDirectoryContext}
 
 export interface SchoolDeletionPreview {
   school: { id: string; name: string; archivedAt: string | null };
@@ -34,8 +36,8 @@ export const schoolPurgeApi = {
 
 // Helper function to normalize responses
 function normalizeResponse<T>(response: any): ApiResponse<T> {
-  console.log('🔄 Normalizing response:', response);
-  
+
+
   if (!response) {
     return {
       success: false,
@@ -44,12 +46,12 @@ function normalizeResponse<T>(response: any): ApiResponse<T> {
       count: 0
     };
   }
-  
+
   // If it's already in ApiResponse format
   if (typeof response === 'object' && 'success' in response && 'data' in response) {
     return response as ApiResponse<T>;
   }
-  
+
   // Fallback
   return {
     success: false,
@@ -65,23 +67,23 @@ export const schoolsApi = {
     pilotId?: string;
     isActive?: boolean;
     search?: string;
-  }): Promise<ApiResponse<School[]>> => {
+  }): Promise<SchoolDirectoryResponse> => {
     const backendParams: Record<string, any> = {};
-    
+
     if (params) {
       if (params.page !== undefined) backendParams.page = params.page;
       if (params.limit !== undefined) backendParams.limit = params.limit;
       if (params.sortBy !== undefined) backendParams.sortBy = params.sortBy;
       if (params.sortOrder !== undefined) backendParams.sortOrder = params.sortOrder;
-      
+
       // Transform to backend param names
       if (params.pilotId) backendParams.pilot_id = params.pilotId;
       if (params.isActive !== undefined) backendParams.is_active = params.isActive;
       if (params.search) backendParams.search = params.search;
     }
-    
+
     console.log('📡 Schools API called with params:', backendParams);
-    
+
     return api.get<any>('/schools', backendParams)
       .then(response => normalizeResponse<School[]>(response))
       .catch(error => {
@@ -170,7 +172,7 @@ export const schoolsApi = {
   },
 
   // === CONTACT MANAGEMENT ===
-  
+
   // Get school contacts
   getSchoolContacts: (schoolId: string): Promise<ApiResponse<SchoolContact[]>> => {
     return api.get<any>(`/schools/${schoolId}/contacts`)

@@ -8,6 +8,7 @@ import SkeletonLoader from '@/components/ui/skeleton-loader';
 import { usersApi } from '@/lib/api/users';
 import { useApiQuery } from '@/lib/hooks/use-api';
 import { useAuth } from '@/components/providers/AuthProvider';
+import {ProfilePhotoEditor} from './profile-photo-editor';
 import { UserCircleIcon } from '@heroicons/react/24/outline';
 
 type ProfileRole = 'admin' | 'coordinator' | 'volunteer' | 'facilitator';
@@ -26,9 +27,9 @@ function formatStatus(value?: boolean) {
 }
 
 export default function ProfileSummaryPage({ role }: ProfileSummaryPageProps) {
-  const { refreshUser } = useAuth();
+  const { refreshUser,user:actor } = useAuth();
   const { data, isLoading, error, refetch } = useApiQuery(
-    ['profile', role],
+    ['profile', role,actor?.id],
     () => usersApi.getMe()
   );
 
@@ -157,6 +158,7 @@ export default function ProfileSummaryPage({ role }: ProfileSummaryPageProps) {
         </p>
       </div>
 
+      <ProfilePhotoEditor/>
       <Card>
         <CardHeader
           title={user.full_name || 'Unnamed user'}

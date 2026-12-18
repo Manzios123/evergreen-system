@@ -2,7 +2,9 @@
 'use client';
 
 import Link from 'next/link';
+import {useEarlyAccess,earlyAccessPage} from '@/components/features/early-access';
 import Image from 'next/image';
+import {ProfileAvatar} from '@/components/profile/profile-avatar';
 import { usePathname, useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import {
@@ -49,53 +51,11 @@ interface NavigationItem {
 }
 
 // Avatar component — shows profile picture or initials
-function UserAvatar({ user, size = 'md' }: { user: any; size?: 'sm' | 'md' }) {
-  const sizeClasses = size === 'sm'
-    ? 'h-7 w-7 text-xs'
-    : 'h-10 w-10 text-sm';
-
-  if (user?.profile_picture) {
-    return (
-      <div className={`${sizeClasses} rounded-full overflow-hidden ring-2 ring-green-200 shrink-0`}>
-        <Image
-          src={user.profile_picture}
-          alt={user.full_name || 'Profile'}
-          width={40}
-          height={40}
-          className="object-cover w-full h-full"
-        />
-      </div>
-    );
-  }
-
-  // Initials fallback
-  const displayName = user?.full_name || user?.name || user?.email || user?.phone || 'User';
-  const initialsSource = user?.full_name || user?.name || displayName;
-  const initials = initialsSource
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((n: string) => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase() || 'U';
-
-  const colors: Record<string, string> = {
-    admin: 'bg-rose-100 text-rose-700 ring-rose-200',
-    coordinator: 'bg-blue-100 text-blue-700 ring-blue-200',
-    volunteer: 'bg-green-100 text-green-700 ring-green-200',
-    facilitator: 'bg-emerald-100 text-emerald-700 ring-emerald-200',
-  };
-  const colorClass = colors[user?.role] || colors.volunteer;
-
-  return (
-    <div className={`${sizeClasses} rounded-full flex items-center justify-center ring-2 font-bold shrink-0 ${colorClass}`}>
-      {initials}
-    </div>
-  );
-}
+function UserAvatar({user,size='md'}:{user:any;size?:'sm'|'md'}){return <ProfileAvatar user={user} size={size==='sm'?28:40}/>;}
 
 export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: SidebarProps) {
   const pathname = usePathname();
+  const early=useEarlyAccess();
   const params = useParams();
   const router = useRouter();
   const locale = params.locale as string;
@@ -132,10 +92,13 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       { name: 'Activity library', labelKey: 'activityLibrary', href: '/admin/activity-library', icon: BookOpenIcon },
       { name: 'Import data', labelKey: 'importData', href: '/admin/imports', icon: ArrowDownTrayIcon },
       { name: 'Surveys', labelKey: 'surveys', href: '/admin/surveys', icon: ClipboardDocumentListIcon },
+      ...(process.env.NEXT_PUBLIC_SURVEY_REVIEW_UI_ENABLED==='true'?[{name:'Survey English review',labelKey:'surveyReview',href:'/admin/survey-review',icon:DocumentTextIcon}]:[]),
+      ...(process.env.NEXT_PUBLIC_SURVEY_OFFERS_UI_ENABLED==='true'?[{name:'School surveys',labelKey:'schoolSurveys',href:'/admin/survey-offers',icon:DocumentTextIcon}]:[]),
       { name: 'Media', labelKey: 'media', href: '/admin/media', icon: PhotoIcon },
       { name: 'Exports', labelKey: 'exports', href: '/admin/exports', icon: ArrowDownTrayIcon },
       { name: 'Reports', labelKey: 'reports', href: '/admin/reports', icon: DocumentChartBarIcon },
       { name: 'Analytics', labelKey: 'analytics', href: '/admin/analytics', icon: ChartPieIcon },
+      ...(process.env.NEXT_PUBLIC_FEATURE_RELEASE_SETTINGS_UI_ENABLED==='true'?[{ name:'Settings',labelKey:'settings',href:'/admin/settings',icon:Cog6ToothIcon }]:[]),
     ],
     coordinator: [
       { name: 'Dashboard', labelKey: 'dashboard', href: '/coordinator/dashboard', icon: HomeIcon, exact: true },
@@ -145,6 +108,8 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       { name: 'Volunteers', labelKey: 'volunteers', href: '/coordinator/volunteers', icon: UserGroupIcon },
       { name: 'Schools', labelKey: 'schools', href: '/coordinator/schools', icon: AcademicCapIcon },
       { name: 'Surveys', labelKey: 'surveys', href: '/coordinator/surveys', icon: DocumentTextIcon },
+      ...(process.env.NEXT_PUBLIC_SURVEY_REVIEW_UI_ENABLED==='true'?[{name:'Survey English review',labelKey:'surveyReview',href:'/coordinator/survey-review',icon:DocumentTextIcon}]:[]),
+      ...(process.env.NEXT_PUBLIC_SURVEY_OFFERS_UI_ENABLED==='true'?[{name:'School surveys',labelKey:'schoolSurveys',href:'/coordinator/survey-offers',icon:DocumentTextIcon}]:[]),
       { name: 'Media', labelKey: 'media', href: '/coordinator/media', icon: PhotoIcon },
       { name: 'Exports', labelKey: 'exports', href: '/coordinator/exports', icon: ArrowDownTrayIcon },
     ],
@@ -152,12 +117,16 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       { name: 'Dashboard', labelKey: 'dashboard', href: '/volunteer/dashboard', icon: HomeIcon, exact: true },
       { name: 'My Activities', labelKey: 'myActivities', href: '/volunteer/activities', icon: CalendarIcon },
       { name: 'My Submissions', labelKey: 'mySubmissions', href: '/volunteer/surveys/submissions', icon: ClipboardDocumentListIcon },
+      ...(process.env.NEXT_PUBLIC_SURVEY_REVIEW_UI_ENABLED==='true'?[{name:'Reviewed survey history',labelKey:'surveyReview',href:'/volunteer/survey-review',icon:DocumentTextIcon}]:[]),
+      ...(process.env.NEXT_PUBLIC_SURVEY_OFFERS_UI_ENABLED==='true'?[{name:'School surveys',labelKey:'schoolSurveys',href:'/volunteer/survey-offers',icon:DocumentTextIcon}]:[]),
       { name: 'Feedback', labelKey: 'feedback', href: '/volunteer/surveys/volunteer', icon: ChatBubbleLeftIcon, badge: 'pending' },
     ],
     facilitator: [
       { name: 'Dashboard', labelKey: 'dashboard', href: '/volunteer/dashboard', icon: HomeIcon, exact: true },
       { name: 'My Activities', labelKey: 'myActivities', href: '/volunteer/activities', icon: CalendarIcon },
       { name: 'My Submissions', labelKey: 'mySubmissions', href: '/volunteer/surveys/submissions', icon: ClipboardDocumentListIcon },
+      ...(process.env.NEXT_PUBLIC_SURVEY_REVIEW_UI_ENABLED==='true'?[{name:'Reviewed survey history',labelKey:'surveyReview',href:'/volunteer/survey-review',icon:DocumentTextIcon}]:[]),
+      ...(process.env.NEXT_PUBLIC_SURVEY_OFFERS_UI_ENABLED==='true'?[{name:'School surveys',labelKey:'schoolSurveys',href:'/volunteer/survey-offers',icon:DocumentTextIcon}]:[]),
       { name: 'Feedback', labelKey: 'feedback', href: '/volunteer/surveys/volunteer', icon: ChatBubbleLeftIcon, badge: 'pending' },
     ],
   };
@@ -228,7 +197,7 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       {/* Navigation */}
       <nav className={`flex flex-1 flex-col pb-4 ${collapsed ? 'px-2 pt-4' : 'px-3'}`}>
         <ul role="list" className="flex flex-1 flex-col gap-y-1">
-          {navigation[role].map((item) => {
+          {navigation[role].filter(item=>early.visible||!earlyAccessPage(item.href)).map((item) => {
             const active = isActive(item.href, item.exact);
             const badgeCount = getBadgeCount(item);
             const hrefWithLocale = `/${locale}${item.href}`;

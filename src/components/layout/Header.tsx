@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import Image from 'next/image';
+import {ProfileAvatar} from '@/components/profile/profile-avatar';
 import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -94,48 +94,9 @@ function getDisplayName(user: any) {
   return user?.full_name || user?.name || user?.email || user?.phone || 'User';
 }
 
-function getInitials(user: any) {
-  const displayName = getDisplayName(user);
-  const nameParts = (user?.full_name || user?.name || '').trim().split(/\s+/).filter(Boolean);
 
-  if (nameParts.length > 0) {
-    return nameParts.map((part: string) => part[0]).slice(0, 2).join('').toUpperCase();
-  }
 
-  return displayName.charAt(0).toUpperCase();
-}
-
-function UserAvatar({ user }: { user: any }) {
-  if (user?.profile_picture) {
-    return (
-      <div className="h-8 w-8 rounded-full overflow-hidden ring-2 ring-green-200">
-        <Image
-          src={user.profile_picture}
-          alt={user.full_name || 'Profile'}
-          width={32}
-          height={32}
-          className="object-cover w-full h-full"
-        />
-      </div>
-    );
-  }
-
-  const initials = getInitials(user);
-
-  const colors: Record<string, string> = {
-    admin: 'bg-rose-100 text-rose-700',
-    coordinator: 'bg-blue-100 text-blue-700',
-    volunteer: 'bg-green-100 text-green-700',
-    facilitator: 'bg-emerald-100 text-emerald-700',
-  };
-  const colorClass = colors[user?.role] || colors.volunteer;
-
-  return (
-    <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-sm ring-2 ring-offset-1 ring-green-200 ${colorClass}`}>
-      {initials}
-    </div>
-  );
-}
+function UserAvatar({user}:{user:any}){return <ProfileAvatar user={user} size={32}/>;}
 
 function LanguageSwitcher() {
   const params = useParams();
@@ -252,10 +213,12 @@ export default function Header({ theme = 'light', onToggleTheme, onOpenMobileNav
   }, [notificationsOpen, profileMenuOpen]);
 
   const notificationHref = (notification: NotificationItem) => {
+    if(notification.type==='school_help_update'&&(role==='admin'||role==='coordinator'))return `/${locale}/${role}/school-help`;
     const uiRole = role === 'facilitator' ? 'volunteer' : role;
     if (notification.entity_type === 'activity' && notification.entity_id) {
       return `/${locale}/${uiRole}/activities/${notification.entity_id}`;
     }
+    if(notification.entity_type==='survey_offer'&&notification.entity_id){const targetRole=role==='admin'?'admin':role==='coordinator'?'coordinator':'volunteer';return `/${locale}/${targetRole}/survey-offers/${notification.entity_id}`;}
     if (notification.entity_type === 'survey_assignment' && notification.entity_id) {
       if (role === 'admin' || role === 'coordinator') {
         return `/${locale}/${role}/surveys/assignments/${notification.entity_id}`;

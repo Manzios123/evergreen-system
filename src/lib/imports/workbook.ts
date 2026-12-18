@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import {templateGuide} from './template-guide';
 
 export type Cell = string | number | boolean | null;
 export interface SheetData { name: string; headers: string[]; rows: { row_number: number; cells: Cell[] }[] }
@@ -44,10 +45,12 @@ export function parseWorkbook(name: string, buffer: ArrayBuffer): WorkbookData {
   const templateVersion=properties?.EvergreenTemplateVersion;
   const templateCategory=properties?.EvergreenCategory;
   if(templateVersion!=null&&String(templateVersion)!=='1')throw Error('This Evergreen template version is not supported. Download a current template.');
-  if(templateCategory!=null&&!['users','schools','contacts','activities'].includes(String(templateCategory)))throw Error('This template category is not supported in the current preview.');
+  if(templateCategory!=null&&!['users','schools','contacts','activities','surveys'].includes(String(templateCategory)))throw Error('This template category is not supported in the current preview.');
   if (!book.SheetNames.length || book.SheetNames.length > 10) throw Error('Use a workbook with 1–10 sheets.');
   const sheets: SheetData[] = [];
   for (const [index, sheetName] of book.SheetNames.entries()) {
+    // Generated guidance/examples are never offered as importable records.
+    if(templateCategory&&sheetName!=='Data')continue;
     if (book.Workbook?.Sheets?.[index]?.Hidden) continue;
     const sheet = book.Sheets[sheetName]; if (!sheet['!ref']) continue;
     const range = XLSX.utils.decode_range(sheet['!ref']);
@@ -78,14 +81,15 @@ export function parseWorkbook(name: string, buffer: ArrayBuffer): WorkbookData {
 
 export function makeTemplate(spec: TemplateSpec): ArrayBuffer {
   const book = XLSX.utils.book_new();
-  const fields = spec.fields.filter(field => !field.legacy);
+  const guide=templateGuide(spec),fields=guide.fields;
   const data = XLSX.utils.aoa_to_sheet([fields.map(field => field.key)]);
   for (const cell of Object.values(data)) if (cell && typeof cell === 'object' && 't' in cell) cell.z = '@';
   data['!cols'] = fields.map(() => ({wch:25}));
   XLSX.utils.book_append_sheet(book,data,'Data');
-  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Field','Requirement'],...fields.map(field => [field.key,`${field.required?'Required':'Optional'}: ${field.label}`]),['Notes','Preview first. Saving is a separate confirmed action in the application.'],['Limits','200 preview rows; save new users in batches of up to 10. Enter phone numbers as text.'],['Schools','Enter the school name in school_name. It must uniquely match an available school in the active pilot.'],['Components','Separate component IDs with semicolons.'],['Destination','The active pilot is selected in the application.']]),'Instructions');
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(guide.instructions),'Instructions');
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(guide.examples),'ExamplesOnly');
   if (spec.schools.length) XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['school_name'],...spec.schools.slice(0,200).map(school => [school.name])]),'SchoolReferences');
-  if (spec.components.length) XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['component_id','component_name'],...spec.components.slice(0,200).map(component => [component.id,component.name])]),'ComponentReferences');
+  if (spec.components.length) XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['component_name'],...spec.components.slice(0,200).map(component => [component.name])]),'ComponentReferences');
   book.Custprops={EvergreenTemplateVersion:'1',EvergreenCategory:spec.category};
   return XLSX.write(book,{type:'array',bookType:'xlsx',compression:true});
 }

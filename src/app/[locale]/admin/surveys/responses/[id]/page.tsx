@@ -1,6 +1,7 @@
 'use client';
 
 import { ProtectedMediaLink } from '@/components/media/protected-media';
+import EnglishPreview from '@/components/translation/english-preview';
 import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
@@ -257,6 +258,10 @@ export default function SurveyResponseDetailPage() {
         </div>
       </Card>
       
+      <EnglishPreview key={responseId} fields={responseAnswers
+        .filter(answer => ['text', 'textarea', 'long_text', 'short_text'].includes(answer.question_type) && typeof answer.answer === 'string')
+        .map((answer, index) => ({ id: `answer-${index}`, label: answer.question_text || `Answer ${index + 1}`, text: answer.answer }))} />
+
       {/* Answers */}
       <Card className="p-6">
         <h3 className="font-medium text-gray-900 mb-6">Survey Responses</h3>

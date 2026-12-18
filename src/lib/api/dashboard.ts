@@ -2,6 +2,8 @@
 import { apiRequest } from './api';
 
 export interface VolunteerDashboard {
+  context?:{scope:string;pilot:{id:string;name:string}|null};
+  warnings?:string[];
   user: {
     id: string;
     full_name: string;
@@ -9,7 +11,7 @@ export interface VolunteerDashboard {
     pilot: {
       pilot_id: string;
       pilot_name: string;
-    };
+    } | null;
   };
   statistics: {
     activities: {
@@ -59,7 +61,7 @@ export interface CoordinatorDashboard {
     status: string;
     start_date: string;
     end_date: string;
-  };
+  } | null;
   statistics: {
     pendingApprovals: number;
     urgentApprovals?: number;
@@ -166,9 +168,9 @@ export const dashboardApi = {
   getVolunteerDashboard: () => apiRequest<VolunteerDashboard>('/dashboard/volunteer'),
   getCoordinatorDashboard: () => apiRequest<CoordinatorDashboard>('/dashboard/coordinator'),
   getAdminDashboard: () => apiRequest<AdminDashboard>('/dashboard/admin'),
-  
+
   // Get system statistics (extracted from admin dashboard)
-  getSystemStats: () => 
+  getSystemStats: () =>
     apiRequest<AdminDashboard>('/dashboard/admin')
       .then(dashboard => dashboard.systemStatistics),
 };

@@ -2,6 +2,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import ScopedDataNotice from '@/components/schools/scoped-data-notice';
 import Link from 'next/link';
 import { useParams } from 'next/navigation'; // Add this import
 import { dashboardApi } from '@/lib/api/dashboard';
@@ -19,8 +20,9 @@ export default function VolunteerDashboardPage() {
   const locale = params.locale as string; // Extract locale
   
   const { data: dashboardData, isLoading, error } = useQuery({
-    queryKey: ['volunteer-dashboard'],
+    queryKey: ['volunteer-dashboard',process.env.NEXT_PUBLIC_API_BASE_URL,user?.id],
     queryFn: () => dashboardApi.getVolunteerDashboard(),
+    enabled:!!user,placeholderData:undefined,retry:false,staleTime:0,refetchOnMount:'always',
   });
 
   if (isLoading) {
@@ -54,6 +56,7 @@ export default function VolunteerDashboardPage() {
 
   return (
     <div className="dashboard-surface">
+      <ScopedDataNotice context={dashboardData?.context} warnings={dashboardData?.warnings}/>
       <div className="mb-8">
         <DashboardGreeting
           name={user?.full_name || user?.name}

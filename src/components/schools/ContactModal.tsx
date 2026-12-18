@@ -1,4 +1,6 @@
 'use client';
+import {useEarlyAccess} from '@/components/features/early-access';
+import {SchoolPictureEditor} from './school-picture-editor';
 
 import { useEffect, useRef, useState } from 'react';
 import { schoolsApi } from '@/lib/api/schools';
@@ -35,6 +37,7 @@ function ContactEditor({
   onSuccess,
 }: ContactModalProps) {
   const isEditing = !!contact;
+  const early=useEarlyAccess();
   
   const [formData, setFormData] = useState({
     name: contact?.name || '',
@@ -96,7 +99,7 @@ function ContactEditor({
         setSavedContact(response.data);
       }
       await onSuccess(savedContactRef.current);
-      if (mounted.current) onClose();
+      if (mounted.current && (isEditing || !early.visible || process.env.NEXT_PUBLIC_SCHOOL_PICTURES_UI_ENABLED !== 'true')) onClose();
     } catch (err: unknown) {
       if (mounted.current) {
         const message = err instanceof Error ? err.message : 'Please try again.';
@@ -241,6 +244,8 @@ function ContactEditor({
           </div>
         </div>
       </form>
+      {early.visible && savedContact && !error && process.env.NEXT_PUBLIC_SCHOOL_PICTURES_UI_ENABLED === 'true' && <p role="status" className="mt-4 text-sm text-muted-foreground">Contact details saved. You can add an optional portrait below, then close this window. A picture failure will not create another contact.</p>}
+      {(contact || savedContact) && <div className="mt-4"><SchoolPictureEditor kind="contact" id={(contact || savedContact)!.id} name={(contact || savedContact)!.name}/></div>}
     </Modal>
   );
 }

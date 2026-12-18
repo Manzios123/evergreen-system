@@ -2,13 +2,17 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import {useEarlyAccess} from '@/components/features/early-access';
 import Button from '@/components/ui/button';
 import Alert from '@/components/ui/alert';
-import { api } from '@/lib/api/api';
-import { useRouter } from 'next/navigation';
+import { api,apiRequest } from '@/lib/api/api';
+import { useRouter,useParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useApiQuery } from '@/lib/hooks/use-api';
 import { useQueryClient } from '@tanstack/react-query';
+import {SurveyQuestionField} from './survey-question-field';
+import {AuthorImage,AuthorImageValue} from './author-image';
+import {reviewOperationId,reviewOperationKey,checkReviewOperation} from '@/lib/surveys/review-operation';
 
 const SURVEY_MEDIA_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const SURVEY_MEDIA_ACCEPT = SURVEY_MEDIA_ALLOWED_TYPES.join(',');
@@ -33,12 +37,23 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
   const router = useRouter();
   const {user}=useAuth();
   const actor=user?.id;
+  const early=useEarlyAccess();
+  const {locale}=useParams<{locale:string}>();
+  const reviewScope=reviewOperationKey(actor||'',process.env.NEXT_PUBLIC_API_BASE_URL||'',assignmentId);
+  const [surveyOperation,setSurveyOperation]=useState(''),[sourceLanguage,setSourceLanguage]=useState('auto');
+  const retryBody=useRef<any>(null);
+  useEffect(()=>{try{const id=sessionStorage.getItem(reviewScope);setSurveyOperation(reviewOperationId(id)?id:'');}catch{/* Copy the displayed reference when storage is unavailable. */}},[reviewScope]);
+  const rememberSurveyOperation=(id:string)=>{setSurveyOperation(id);try{if(id)sessionStorage.setItem(reviewScope,id);else sessionStorage.removeItem(reviewScope);}catch{/* The visible ID remains usable. */}};
+  const showReviewedSubmission=(id:string)=>{const role=user?.role==='admin'?'admin':user?.role==='coordinator'?'coordinator':'volunteer';rememberSurveyOperation('');router.push(`/${locale}/${role}/survey-review/${id}`);};
+  const authoring=useApiQuery<{data:{library_backed:true;header_image:AuthorImageValue|null;images:{position:number;image:AuthorImageValue}[]}|null}>(
+    ['survey-illustrations',process.env.NEXT_PUBLIC_API_BASE_URL||'',actor,survey.id,assignmentId],()=>apiRequest(`/api/survey-authoring/${encodeURIComponent(survey.id)}?assignment_id=${encodeURIComponent(assignmentId)}`),
+    {enabled:Boolean(early.visible&&actor&&survey.id&&assignmentId),placeholderData:undefined,retry:false});
   const queryClient=useQueryClient();
   const busy=useRef(false);
   const mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const [schoolId,setSchoolId]=useState('');
-  const options=useApiQuery<{pilot_id:string;school_required:boolean;schools:{id:string;name:string}[]}>(
+  const options=useApiQuery<{pilot_id:string;school_required:boolean;review_mode?:'review';schools:{id:string;name:string}[]}>(
     ['survey-submission-options',actor,assignmentId],()=>api.get(`/survey-assignments/${encodeURIComponent(assignmentId)}/submission-options`),
     {enabled:Boolean(actor&&assignmentId),placeholderData:undefined,staleTime:0,refetchOnMount:'always'});
   useEffect(()=>{if(options.data?.schools.length===1)setSchoolId(options.data.schools[0].id);},[options.data]);
@@ -87,7 +102,7 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(busy.current)return;
+    if(busy.current||surveyOperation)return;
     if(!options.data||options.isFetching||options.error){setError('Reload the survey setup before submitting.');return;}
     if((options.data.school_required||options.data.schools.length>1)&&!schoolId){setError('Select the school for this response.');return;}
     busy.current=true;
@@ -132,13 +147,19 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
       const payload = {
         assignment_id: assignmentId,
         responses: finalResponses,
-        ...(schoolId?{school_id:schoolId}:{})
+        ...(schoolId?{school_id:schoolId}:{}),
+        ...(options.data.review_mode==='review'?{operation_id:surveyOperation||crypto.randomUUID(),source_language:sourceLanguage}:{})
       };
 
 
 
-      await api.post('/survey-assignments/submit-response', payload);
+      if(options.data.review_mode==='review'){rememberSurveyOperation(payload.operation_id!);retryBody.current=payload;}
+      const saved=await api.post<any>('/survey-assignments/submit-response', payload);
       if(!mounted.current||localStorage.getItem('token')!==submittingToken)return;
+      if(options.data.review_mode==='review'){
+        if(!reviewOperationId(saved.collection_submission_id)||saved.response_id!==payload.operation_id)throw Error('The saved survey could not be confirmed. Check its operation reference.');
+        retryBody.current=null;showReviewedSubmission(saved.collection_submission_id);return;
+      }
 
       // For student surveys, reset the form and show success message
       if (surveyType === 'student') {
@@ -166,6 +187,7 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
       }
       
     } catch (err: any) {
+      if(options.data?.review_mode==='review'&&[400,403,404,409,413].includes(err.status)){rememberSurveyOperation('');retryBody.current=null;}
       console.error('Survey submission error:', err);
       
       let errorMessage = 'Failed to submit survey. Please try again.';
@@ -230,143 +252,18 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
   };
 
   const renderQuestionField = (question: any, index: number) => {
-    const value = responses[question.id] || '';
+    const value = responses[question.id] ?? '';
+    if(['single_choice','multiple_choice','dropdown'].includes(question.question_type)&&authoring.isFetching)return <p role="status" className="text-sm text-muted-foreground">Checking question format…</p>;
+    if(question.question_type!=='media')return <SurveyQuestionField question={question} value={value} onChange={value=>setResponses({...responses,[question.id]:value})} disabled={isSubmitting||!!surveyOperation||options.isFetching||Boolean(options.error)||!options.data} name={`question-${question.id||index}`} legacyFallback legacyCustom={!authoring.data?.data?.library_backed}/>;
 
-    switch (question.question_type) {
-      case 'agree_disagree_unsure':
-        return (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-4">
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  name={`question-${question.id}`}
-                  value="agree"
-                  checked={value === 'agree'}
-                  onChange={(e) => setResponses({...responses, [question.id]: e.target.value})}
-                  className="h-4 w-4 text-blue-600"
-                  disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
-                  required={question.is_required}
-                />
-                <span className="ml-2">Agree (Ndabyemera)</span>
-              </label>
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  name={`question-${question.id}`}
-                  value="disagree"
-                  checked={value === 'disagree'}
-                  onChange={(e) => setResponses({...responses, [question.id]: e.target.value})}
-                  className="h-4 w-4 text-blue-600"
-                  disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
-                  required={question.is_required}
-                />
-                <span className="ml-2">Disagree (Simbyemera)</span>
-              </label>
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  name={`question-${question.id}`}
-                  value="unsure"
-                  checked={value === 'unsure'}
-                  onChange={(e) => setResponses({...responses, [question.id]: e.target.value})}
-                  className="h-4 w-4 text-blue-600"
-                  disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
-                  required={question.is_required}
-                />
-                <span className="ml-2">Unsure (Simbizi neza)</span>
-              </label>
-            </div>
-          </div>
-        );
-
-      case 'yes_no':
-        return (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-4">
-              {['yes', 'no'].map((option) => (
-                <label key={option} className="inline-flex items-center">
-                  <input
-                    type="radio"
-                    name={`question-${question.id}`}
-                    value={option}
-                    checked={value === option}
-                    onChange={(e) => setResponses({...responses, [question.id]: e.target.value})}
-                    className="h-4 w-4 text-blue-600"
-                    disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
-                    required={question.is_required}
-                  />
-                  <span className="ml-2 capitalize">{option}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        );
-
-      case 'likert_agreement':
-        return (
-          <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {[
-                'strongly_disagree',
-                'disagree',
-                'neutral',
-                'agree',
-                'strongly_agree',
-              ].map((option) => (
-                <label key={option} className="inline-flex items-center">
-                  <input
-                    type="radio"
-                    name={`question-${question.id}`}
-                    value={option}
-                    checked={value === option}
-                    onChange={(e) => setResponses({...responses, [question.id]: e.target.value})}
-                    className="h-4 w-4 text-blue-600"
-                    disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
-                    required={question.is_required}
-                  />
-                  <span className="ml-2 capitalize">{option.replace(/_/g, ' ')}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        );
-      case 'scale_1_10':
-        return (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-sm text-gray-500 mb-2">
-              <span>1 (Extremely)</span>
-              <span>10 (Not at all)</span>
-            </div>
-            <div className="flex justify-between px-4">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(num => (
-                <label key={num} className="inline-flex flex-col items-center">
-                  <input
-                    type="radio"
-                    name={`question-${question.id}`}
-                    value={num}
-                    checked={value === num}
-                    onChange={(e) => setResponses({...responses, [question.id]: parseInt(e.target.value)})}
-                    className="h-4 w-4 text-blue-600"
-                    disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
-                    required={question.is_required}
-                  />
-                  <span className="text-xs mt-1">{num}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        );
-
-      case 'media':
         return (
           <div className="space-y-3">
             <input
               type="file"
               accept={SURVEY_MEDIA_ACCEPT}
               onChange={(e) => handleMediaChange(question.id, e.target.files?.[0] || null)}
-              className="block w-full text-sm text-gray-700 file:mr-4 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
-              disabled={isSubmitting || mediaUploadStatus[question.id] === 'uploading'}
+              className="block min-h-11 w-full rounded-md border border-input bg-background text-sm text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-sm file:font-medium file:text-secondary-foreground"
+              disabled={isSubmitting||!!surveyOperation||options.isFetching||Boolean(options.error)||!options.data||mediaUploadStatus[question.id] === 'uploading'}
               required={question.is_required && !value}
             />
             <div className="text-xs text-gray-500">
@@ -384,25 +281,7 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
           </div>
         );
 
-      case 'text':
-      default:
-        return (
-          <div>
-            <textarea
-              value={value}
-              onChange={(e) => setResponses({...responses, [question.id]: e.target.value})}
-              className="w-full h-32 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Enter your response here..."
-              disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
-              required={question.is_required}
-              rows={4}
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              Please provide a detailed response.
-            </p>
-          </div>
-        );
-    }
+
   };
 
   // Check if we have questions
@@ -428,9 +307,13 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
+      {options.data?.review_mode==='review'&&<Alert type="info" title="Original answer and English review"><p>Your original answers are saved first. Automatic English is a draft until another authorized coordinator/admin reviews it. Names and identifiers keep their original values.</p><label className="mt-3 block text-sm">Language used for narrative answers<select className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground" value={sourceLanguage} disabled={isSubmitting||!!surveyOperation} onChange={e=>setSourceLanguage(e.target.value)}><option value="auto">Detect automatically</option><option value="rw">Kinyarwanda</option><option value="en">English</option><option value="fr">French</option></select></label></Alert>}
+      {surveyOperation&&<Alert type="warning" title="Keep this survey reference"><p className="break-all">{surveyOperation}</p><p>Check this operation before starting another submission. A missing result does not prove the save failed.</p><Button type="button" variant="outline" className="mt-2" disabled={isSubmitting} onClick={()=>{setIsSubmitting(true);void apiRequest(`/api/survey-review/operations/${surveyOperation}`).then(result=>{const receipt=checkReviewOperation(result,surveyOperation);if(mounted.current)showReviewedSubmission(receipt.submission_id);}).catch(e=>{if(mounted.current)setError(e.message||'The survey result is unconfirmed.');}).finally(()=>{if(mounted.current)setIsSubmitting(false);});}}>Check saved submission</Button>{retryBody.current&&<Button type="button" variant="outline" className="ml-2 mt-2" disabled={isSubmitting} onClick={()=>{if(busy.current)return;busy.current=true;setIsSubmitting(true);void api.post<any>('/survey-assignments/submit-response',retryBody.current).then(result=>{if(!reviewOperationId(result.collection_submission_id)||result.response_id!==surveyOperation)throw Error('Survey receipt does not match.');if(mounted.current)showReviewedSubmission(result.collection_submission_id);}).catch(e=>{if(mounted.current)setError(e.message||'Check the same survey reference.');}).finally(()=>{busy.current=false;if(mounted.current)setIsSubmitting(false);});}}>Retry the same saved request</Button>}</Alert>}
+      {early.visible&&authoring.error&&<Alert type="warning" title="Illustrations unavailable"><p>Question images could not be loaded. Reload them before answering questions that depend on an image.</p><Button type="button" variant="outline" onClick={()=>void authoring.refetch()}>Reload illustrations</Button></Alert>}
+      {early.visible&&authoring.data?.data?.header_image&&<AuthorImage image={authoring.data.data.header_image} assignmentId={assignmentId}/>}
       {options.isLoading||options.isFetching?<p role="status">Checking survey setup…</p>:options.error?<Alert type="error" title="Survey setup unavailable">{options.error.message}<Button type="button" variant="outline" onClick={()=>void options.refetch()}>Reload setup</Button></Alert>:null}
       {options.data?.school_required&&!options.data.schools.length&&<Alert type="warning" title="School assignment required">No eligible school is linked to your account in the active pilot. Ask a coordinator or administrator to review your assignment.</Alert>}
-      {options.data&&options.data.schools.length>0&&<div><label htmlFor="response-school" className="block text-sm font-medium">School for this response</label><select id="response-school" className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base" value={schoolId} onChange={event=>setSchoolId(event.target.value)} disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data} required={options.data.school_required||options.data.schools.length>1}><option value="">Choose a school…</option>{options.data.schools.map(school=><option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
+      {options.data&&options.data.schools.length>0&&<div><label htmlFor="response-school" className="block text-sm font-medium">School for this response</label><select id="response-school" className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base" value={schoolId} onChange={event=>setSchoolId(event.target.value)} disabled={isSubmitting||!!surveyOperation||options.isFetching||Boolean(options.error)||!options.data} required={options.data.school_required||options.data.schools.length>1}><option value="">Choose a school…</option>{options.data.schools.map(school=><option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
       {error && (
         <Alert
           type="error"
@@ -465,13 +348,13 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
 
       {/* Survey questions */}
       {questions.map((question: any, index: number) => (
-        <div key={question.id || index} className="border border-gray-200 rounded-lg p-6">
+        <div key={question.id || index} className="min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-6">
           <div className="mb-4">
             <div className="flex items-start mb-2">
-              <span className="bg-gray-100 text-gray-800 text-sm font-medium px-2.5 py-0.5 rounded mr-2">
+              <span className="mr-2 rounded bg-muted px-2.5 py-0.5 text-sm font-medium text-muted-foreground">
                 {index + 1}
               </span>
-              <label className="block text-base font-medium text-gray-900">
+              <label className="block break-words text-base font-medium text-card-foreground">
                 {question.question_text}
                 {question.is_required && <span className="text-red-500 ml-1">*</span>}
               </label>
@@ -479,6 +362,7 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
             {question.is_required && (
               <p className="text-sm text-gray-500 mb-3">This question is required</p>
             )}
+            {early.visible&&authoring.data?.data?.images.find(item=>item.position===question.order_index)&&<div className="mt-4"><AuthorImage image={authoring.data.data.images.find(item=>item.position===question.order_index)!.image} assignmentId={assignmentId}/></div>}
             {renderQuestionField(question, index)}
           </div>
         </div>
@@ -495,7 +379,7 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
             type="button"
             variant="outline"
             onClick={() => router.push('/volunteer/surveys/volunteer')}
-            disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data}
+            disabled={isSubmitting||!!surveyOperation||options.isFetching||Boolean(options.error)||!options.data}
             className="px-6"
           >
             Cancel
@@ -503,7 +387,7 @@ function SurveyFormContent({ survey, onComplete, assignmentId, surveyType }: Sur
           <Button
             type="submit"
             variant="default"
-            disabled={isSubmitting||options.isFetching||Boolean(options.error)||!options.data||Boolean(options.data.school_required&&!options.data.schools.length)}
+            disabled={isSubmitting||!!surveyOperation||options.isFetching||Boolean(options.error)||!options.data||Boolean(options.data.school_required&&!options.data.schools.length)}
             className="px-8 min-w-32"
           >
             {isSubmitting ? (

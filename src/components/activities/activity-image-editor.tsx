@@ -1,0 +1,12 @@
+'use client';
+import {AuthorImageEditor} from '@/components/surveys/author-image-editor';
+import {AuthorImageValue} from '@/components/surveys/author-image';
+import Button from '@/components/ui/button';
+export function ActivityImageEditor({cover,images,setCover,setImages,enabled,disabled,uploading,onActivity}:{cover?:AuthorImageValue;images:AuthorImageValue[];setCover:(v:AuthorImageValue|undefined)=>void;setImages:(v:AuthorImageValue[])=>void;enabled:boolean;disabled:boolean;uploading:boolean;onActivity:(id:string,active:boolean)=>void}){
+ const move=(from:number,to:number)=>{const next=[...images];[next[from],next[to]]=[next[to],next[from]];setImages(next);};
+ return <section className="min-w-0 space-y-4 rounded-xl border border-border p-4" aria-label="Activity cover and learning images"><h3 className="font-semibold">Cover and learning illustrations</h3><p className="text-sm text-muted-foreground">One optional cover and up to 10 ordered illustrations. Include alternative text and useful captions. Publishing preserves them with this activity version; existing pilot copies keep their original images.</p>
+ <details open={!!cover}><summary className="min-h-11 cursor-pointer py-2 font-medium">Activity cover (optional)</summary><AuthorImageEditor value={cover} onChange={setCover} enabled={enabled} disabled={disabled} purpose="activity" onActivity={active=>onActivity('activity-cover',active)}/></details>
+ {images.map((image,i)=><fieldset key={i} className="min-w-0 space-y-3 rounded-lg border border-border p-3"><legend className="px-1 font-medium">Learning illustration {i+1}</legend><AuthorImageEditor value={image.asset_id?image:undefined} onChange={value=>setImages(value?images.map((old,j)=>j===i?value:old):images.filter((_,j)=>j!==i))} enabled={enabled} disabled={disabled} purpose="activity" onActivity={active=>onActivity('activity-illustration-'+i,active)}/><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={disabled||uploading||i===0} onClick={()=>move(i,i-1)}>Move up</Button><Button type="button" variant="outline" disabled={disabled||uploading||i===images.length-1} onClick={()=>move(i,i+1)}>Move down</Button><Button type="button" variant="outline" disabled={disabled||uploading} onClick={()=>setImages(images.filter((_,j)=>j!==i))}>Remove illustration</Button></div></fieldset>)}
+ <Button type="button" variant="outline" disabled={disabled||uploading||images.length>=10} onClick={()=>setImages([...images,{asset_id:'',alt:'',caption:''}])}>Add learning illustration</Button>
+ </section>;
+}

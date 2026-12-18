@@ -1,4 +1,5 @@
 'use client';
+import {SchoolPicture} from '@/components/schools/school-picture';
 
 import { Card } from '@/components/ui/card';
 import StatsCard from '@/components/ui/stats-card';
@@ -11,7 +12,7 @@ import SkeletonLoader from '@/components/ui/skeleton-loader';
 import Alert from '@/components/ui/alert';
 import { useApiQuery, useApiMutation } from '@/lib/hooks/use-api';
 import { School, SchoolContact } from '@/lib/types';
-import { schoolsApi } from '@/lib/api/schools';
+import { schoolsApi, SchoolDirectoryContext } from '@/lib/api/schools';
 import SchoolPurgeDialog, { SchoolPurgeHistory } from '@/components/schools/SchoolPurgeDialog';
 import {
   BuildingOfficeIcon,
@@ -28,9 +29,11 @@ import {
 } from '@heroicons/react/24/outline';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider'; // Fixed import path
 
 export default function AdminSchoolsPage() {
+  const { locale } = useParams<{ locale: string }>();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState<string>('active');
   const [selectedSchool, setSelectedSchool] = useState<School | null>(null);
@@ -43,15 +46,16 @@ export default function AdminSchoolsPage() {
   const contactCache = useRef(new Map<string, {value: SchoolContact | null; at: number}>());
 
   const { user } = useAuth();
+  useEffect(()=>{contactCache.current.clear();setPrimaryContacts({})},[user?.id]);
 
   // Fix: Update the useApiQuery to return the correct type
   const { 
-    data: schoolsResponse, 
+    data: schoolsResponse,
     isLoading, 
     error, 
     refetch 
-  } = useApiQuery<{ data: School[]; count: number }>(
-    ['schools', searchTerm, activeFilter],
+  } = useApiQuery<{ data: School[]; count: number; context?: SchoolDirectoryContext }>(
+    ['schools',process.env.NEXT_PUBLIC_API_BASE_URL,user?.id, searchTerm, activeFilter],
     async () => {
       const response = await schoolsApi.getSchools({
         search: searchTerm,
@@ -59,14 +63,15 @@ export default function AdminSchoolsPage() {
         limit: 100
       });
       if (!response.success) throw new Error(response.message || 'Unable to load schools');
-      
+
       // Transform the response to match the expected type
       return {
         data: response.data || [],
+        context:response.context,
         count: response.data?.length || 0
       };
     },
-    { placeholderData: previous => previous }
+    {enabled:!!user,placeholderData:undefined,retry:false,staleTime:0,refetchOnMount:'always'}
   );
 
   // Delete school mutation
@@ -79,6 +84,7 @@ export default function AdminSchoolsPage() {
     let cancelled = false;
     const fetchContacts = async () => {
       if (!schoolsResponse?.data) return;
+      if(schoolsResponse.context?.contactsIncluded){setPrimaryContacts(Object.fromEntries(schoolsResponse.data.map(s=>[s.id,s.primary_contact||null])));setContactsLoading(false);return;}
       setContactsLoading(true);
       const contacts: Record<string, SchoolContact | null> = {};
       const activeSchools = schoolsResponse.data.filter(school => school.is_active);
@@ -107,7 +113,7 @@ export default function AdminSchoolsPage() {
     if (!selectedSchool || !selectedSchool.id) return;
     
     try {
-      await deleteMutation.mutateAsync(selectedSchool.id);
+      const result=await deleteMutation.mutateAsync(selectedSchool.id); if(!result.success)throw new Error(result.message||'School archival was not confirmed');
       refetch();
       setShowDeleteDialog(false);
       setSelectedSchool(null);
@@ -123,9 +129,7 @@ export default function AdminSchoolsPage() {
       sortable: true,
       render: (school: School) => (
         <div className="flex items-start">
-          <div className="mr-3 hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 sm:flex">
-            <BuildingOfficeIcon className="h-5 w-5 text-blue-600" />
-          </div>
+          <span className="mr-3 inline-flex shrink-0"><SchoolPicture id={school.id} name={school.name}/></span>
           <div className="min-w-0 flex-1">
             <p className="font-medium text-gray-900 truncate">{school.name}</p>
             {school.address && (
@@ -147,7 +151,7 @@ export default function AdminSchoolsPage() {
       key: 'contact',
       header: 'Primary Contact',
       render: (school: School) => {
-        const contact = primaryContacts[school.id];
+        const contact = school.primary_contact !== undefined ? school.primary_contact : primaryContacts[school.id];
         if (!school.is_active) return <span className="text-sm text-muted-foreground">Archived school</span>;
         if (contactsLoading && !contact) return <span className="text-sm text-muted-foreground">Loading…</span>;
         if (!contact) {
@@ -155,7 +159,7 @@ export default function AdminSchoolsPage() {
         }
         return (
           <div className="space-y-1">
-            <p className="text-sm text-gray-900">{contact.name}</p>
+            <div className="flex min-w-0 items-center gap-2"><SchoolPicture kind="contact" id={contact.id} name={contact.name} size={32}/><p className="min-w-0 break-words text-sm text-gray-900">{contact.name}</p></div>
             {contact.email && (
               <div className="flex items-center text-xs text-gray-500">
                 <EnvelopeIcon className="h-3 w-3 mr-1" />
@@ -248,7 +252,7 @@ export default function AdminSchoolsPage() {
 
     const totalSchools = schools.length;
     const activeSchools = schools.filter(s => s.is_active).length;
-    const schoolsWithContacts = schools.filter(s => primaryContacts[s.id]).length;
+    const schoolsWithContacts = schools.filter(s => s.contact_count !== undefined ? s.contact_count > 0 : primaryContacts[s.id]).length;
     
     // Count by province
     const provinces = schools.reduce((acc, school) => {
@@ -319,6 +323,8 @@ export default function AdminSchoolsPage() {
             Manage all schools in the system
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Link href={`/${locale}/admin/school-access`}><Button variant="outline">School team setup</Button></Link>
         <Link href="/en/admin/schools/new">
           <Button
             variant="default"
@@ -327,6 +333,7 @@ export default function AdminSchoolsPage() {
             Add School
           </Button>
         </Link>
+        </div>
       </div>
 
       {/* Compact metrics share the same hierarchy as the role dashboards. */}

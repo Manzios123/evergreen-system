@@ -1,6 +1,7 @@
 // app/[locale]/coordinator/dashboard/page.tsx
 'use client';
 
+import ScopedDataNotice from '@/components/schools/scoped-data-notice';
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
 import DataTable from '@/components/ui/data-table';
@@ -46,6 +47,7 @@ export default function CoordinatorDashboardPage() {
     error, 
     refetch 
   } = useApiQuery<{
+    context?:{scope:string;pilot:{id:string;name:string}|null};warnings?:string[];
     pilot: {
       id: string;
       name: string;
@@ -80,8 +82,9 @@ export default function CoordinatorDashboardPage() {
       message: string;
     }>;
   }>(
-    ['coordinator-dashboard'],
-    () => api.get('/dashboard/coordinator')
+    ['coordinator-dashboard', process.env.NEXT_PUBLIC_API_BASE_URL, user?.id],
+    () => api.get('/dashboard/coordinator'),
+    {enabled:!!user,placeholderData:undefined,retry:false,staleTime:0,refetchOnMount:'always'}
   );
 
   // Calculate derived stats
@@ -121,6 +124,7 @@ export default function CoordinatorDashboardPage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
+      <ScopedDataNotice context={dashboardData?.context} warnings={dashboardData?.warnings}/>
         {/* Stats Grid Skeleton */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -202,13 +206,13 @@ export default function CoordinatorDashboardPage() {
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <div className="col-span-2 min-w-0 lg:row-span-2">
             <PrimaryMetricCard label="Activity reports" value={stats.totalActivities}
-              description={`${dashboardData?.pilot.name || 'Assigned pilot'} · Every report status is included.`}
+              description={`${dashboardData?.pilot?.name || 'Assigned pilot'} · Every report status is included.`}
               details={[{ label: 'Approved reports', value: stats.completedActivities }, { label: 'Draft reports', value: stats.draftActivities }]}
               href={`/${locale}/coordinator/activities`} />
           </div>
           {[
             { label: 'Awaiting review', value: stats.pendingApprovals, detail: `${stats.urgentApprovals} pending reports assigned over 7 days ago` },
-            { label: 'Volunteers', value: stats.totalVolunteers, detail: `${stats.activeVolunteers} with activity records in this pilot` },
+            { label: dashboardData?.context?.scope === 'school' ? 'School staff' : 'Volunteers', value: stats.totalVolunteers, detail: `${stats.activeVolunteers} with activity records in this pilot` },
             { label: 'Awaiting edits', value: (dashboardData?.statistics.activityStatus.in_edit || 0) + (dashboardData?.statistics.activityStatus.returned || 0), detail: 'Returned work is separate from the review queue' },
             { label: 'Activity surveys remaining', value: stats.pendingSurveys, detail: `${stats.surveyCompletionRate}% of approved activities surveyed` },
           ].map(metric => (
@@ -332,6 +336,7 @@ export default function CoordinatorDashboardPage() {
 
         {/* Right Column - Quick Stats & Actions */}
         <div className="space-y-6">
+      <ScopedDataNotice context={dashboardData?.context} warnings={dashboardData?.warnings}/>
           {/* Quick Actions */}
           <Card>
             <div className="p-6">

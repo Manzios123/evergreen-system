@@ -1,5 +1,6 @@
 // app/[locale]/admin/users/page.tsx
 'use client';
+import {ProfileAvatar} from '@/components/profile/profile-avatar';
 
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
@@ -34,6 +35,7 @@ interface Column<T> {
   sortable?: boolean;
   render?: (item: T) => React.ReactNode;
   align?: 'left' | 'center' | 'right';
+  truncate?: boolean;
 }
 
 // Extended User type with additional properties from API
@@ -114,16 +116,13 @@ export default function AdminUsersPage() {
       key: 'user',
       header: 'User',
       sortable: true,
+      truncate: false,
       render: (user: UserWithPilot) => (
-        <div className="flex items-center">
-          <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center mr-3">
-            <span className="text-gray-600 font-medium text-sm">
-              {(user.name || user.full_name || 'U').charAt(0)}
-            </span>
-          </div>
-          <div>
-            <p className="font-medium text-gray-900">{user.name || user.full_name}</p>
-            <p className="text-sm text-gray-500">{user.email}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <ProfileAvatar user={user} size={40}/>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <p className="font-medium text-foreground">{user.name || user.full_name}</p>
+            <p className="text-sm text-muted-foreground">{user.email}</p>
           </div>
         </div>
       ),
@@ -134,7 +133,6 @@ export default function AdminUsersPage() {
       sortable: true,
       render: (user: UserWithPilot) => (
         <div className="flex items-center">
-          <UserGroupIcon className="h-4 w-4 text-gray-400 mr-2" />
           <span className="capitalize">{user.role}</span>
         </div>
       ),
@@ -144,7 +142,7 @@ export default function AdminUsersPage() {
       header: 'Pilot',
       render: (user: UserWithPilot) => (
         <div className="text-sm text-gray-900">
-          {user.pilot?.name || 'System Admin'}
+          {user.pilot?.name || (user.role === 'admin' ? 'System account' : 'Pilot details unavailable')}
         </div>
       ),
     },

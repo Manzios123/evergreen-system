@@ -1,6 +1,7 @@
 'use client';
 
 import { ProtectedImage, ProtectedVideo, ProtectedMediaLink } from '@/components/media/protected-media';
+import EnglishPreview from '@/components/translation/english-preview';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -156,6 +157,13 @@ export default function ActivityReportPage() {
           </span>
         </div>
       </div>
+
+      <EnglishPreview key={id} fields={[
+        { id: 'description', label: 'Activity description', text: activity.description || '' },
+        { id: 'notes', label: 'Facilitator notes', text: activity.volunteer_notes || '' },
+        { id: 'quotes', label: 'Student quotes', text: (activity as any).student_quotes || '' },
+        { id: 'feedback', label: 'Coordinator feedback', text: (activity as any).coordinator_feedback || '' },
+      ]} />
 
       {/* Activity Details */}
       <Card className="p-6">

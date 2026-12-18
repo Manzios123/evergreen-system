@@ -23,3 +23,8 @@ export const downloadImportTemplate = async (spec: TemplateSpec, signal?: AbortS
   const url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const link=document.createElement('a');link.href=url;link.download=`evergreen-${spec.category}-v1.xlsx`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+export const downloadCsvImportTemplate = async (spec:TemplateSpec) => {
+  const {makeCsvTemplate}=await import('./template-guide');
+  const url=URL.createObjectURL(new Blob([makeCsvTemplate(spec)],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download=`evergreen-${spec.category}-v1.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};

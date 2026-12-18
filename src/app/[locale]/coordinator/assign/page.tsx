@@ -1,5 +1,6 @@
 // app/[locale]/coordinator/assign/page.tsx
 'use client';
+import {ActivityLearningImages} from '@/components/activities/activity-learning-images';
 
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
@@ -169,8 +170,9 @@ export default function AssignActivityPage() {
   // Watch form values for pilot-scoped facilitator lookup and scheduling.
   const schoolId = watch('school_id');
   const scheduledDate = watch('scheduled_date');
+  const selectedFacilitatorId = watch('volunteer_id');
   
-  const options = useApiQuery<{success:boolean;data:{state:'ready'|'setup_required'|'no_active';pilot:{id:string;name:string;start_date:string;end_date:string}|null;schools:School[];templates:ActivityTemplate[]}}>(
+  const options = useApiQuery<{success:boolean;data:{state:'ready'|'setup_required'|'no_active';assignment_mode?:'legacy'|'school';actions_enabled?:boolean;pilot:{id:string;name:string;start_date:string;end_date:string}|null;schools:School[];templates:ActivityTemplate[]}}>(
     ['assignment-options',actor],()=>api.get('/activities/assignment-options'),
     {enabled:Boolean(actor),placeholderData:undefined,staleTime:0,refetchOnMount:'always'}
   );
@@ -179,16 +181,24 @@ export default function AssignActivityPage() {
   const schoolsLoading=templatesLoading;
   const templatesArr=options.data?.data.templates||[];
   const schoolsArr=options.data?.data.schools||[];
+  const schoolScoped=options.data?.data.assignment_mode==='school';
   const {data:usersResponse,isLoading:usersLoading,isFetching:usersFetching,error:usersError}=useApiQuery<unknown>(
-    ['assignment-facilitators',actor,pilot?.id,schoolId],
+    ['assignment-facilitators',actor,pilot?.id,schoolId,options.data?.data.assignment_mode||'legacy'],
     ()=>api.get('/users',{role:'facilitator',school_id:schoolId,pilot_id:pilot?.id}),
-    {enabled:Boolean(actor&&pilot&&schoolId),placeholderData:undefined,staleTime:0,refetchOnMount:'always'}
+    {enabled:Boolean(actor&&pilot&&schoolId&&(!schoolScoped||schoolsArr.some(school=>school.id===schoolId))),placeholderData:undefined,staleTime:0,refetchOnMount:'always'}
   );
   const volunteersLoading=Boolean(schoolId)&&(usersLoading||usersFetching);
   useEffect(()=>{
     setValue('school_id','');setValue('activity_template_id','');setValue('scheduled_date','');
     setValue('volunteer_id','');setValue('volunteer_ids',[]);setSelectedVolunteers([]);setAssignToAll(false);setBatchResults([]);
-  },[actor,pilot?.id,setValue]);
+  },[actor,pilot?.id,options.data?.data.assignment_mode,setValue]);
+  useEffect(()=>{
+    if(!schoolScoped||options.isFetching||!schoolId||busy.current)return;
+    if(!schoolsArr.some(school=>school.id===schoolId)){
+      setValue('school_id','');setValue('volunteer_id','');setValue('volunteer_ids',[]);setSelectedVolunteers([]);setAssignToAll(false);
+      setAssignmentError('Your assignment access to this school changed. Choose from the current school list.');
+    }
+  },[schoolScoped,options.data,options.isFetching,schoolId,setValue]);
 
   // Normalize volunteers response - extract users array from response
   const volunteersArr = useMemo(() => {
@@ -203,11 +213,18 @@ export default function AssignActivityPage() {
     return toArray<Volunteer>(usersResponse);
   }, [usersResponse]);
 
-  // The backend already scopes this list by selected school -> pilot -> user_pilots.
+  // School mode additionally requires current school duty and actor authority.
   const filteredVolunteers = useMemo(() => {
-    if (!schoolId || volunteersLoading || usersError) return [];
+    if (!schoolId || volunteersLoading || usersError || schoolScoped&&!schoolsArr.some(school=>school.id===schoolId)) return [];
     return volunteersArr || [];
-  }, [volunteersArr, schoolId, volunteersLoading, usersError]);
+  }, [volunteersArr, schoolId, volunteersLoading, usersError,schoolScoped,options.data]);
+  useEffect(()=>{
+    if(!schoolScoped||!schoolId||volunteersLoading||usersError||!usersResponse||busy.current)return;
+    const eligible=new Set(filteredVolunteers.map(person=>person.id));
+    const remaining=selectedVolunteers.filter(id=>eligible.has(id));
+    if(remaining.length!==selectedVolunteers.length){setSelectedVolunteers(remaining);setValue('volunteer_ids',remaining);setAssignToAll(false);setAssignmentError('Facilitator eligibility changed. Review the current selection.');}
+    if(selectedFacilitatorId&&!eligible.has(selectedFacilitatorId)){setValue('volunteer_id','');setAssignmentError('The selected facilitator is no longer eligible at this school.');}
+  },[schoolScoped,schoolId,volunteersLoading,usersError,usersResponse,filteredVolunteers,selectedVolunteers,selectedFacilitatorId,setValue]);
 
   // Update selected facilitators when school changes
   useEffect(() => {
@@ -328,6 +345,7 @@ export default function AssignActivityPage() {
 
   const onSubmit = async (data: AssignActivityFormData) => {
     if(busy.current||!pilot||options.isFetching||usersError||volunteersLoading)return;
+    if(!schoolsArr.some(school=>school.id===data.school_id)){setAssignmentError('School assignment access changed. Reload the school list.');return;}
     const requested=selectedVolunteers.length?selectedVolunteers:[data.volunteer_id];
     if(!requested.every(id=>filteredVolunteers.some(person=>person.id===id))){alert('Facilitator eligibility changed. Reload the list.');return;}
 
@@ -398,7 +416,8 @@ export default function AssignActivityPage() {
 
   if(options.isLoading||options.isFetching)return <p role="status" className="p-4">Loading active pilot assignment optionsâ€¦</p>;
   if(options.error)return <Alert type="error" title="Assignment unavailable"><p>{options.error.message}</p><Button variant="outline" className="mt-3" onClick={()=>void options.refetch()}>Reload options</Button></Alert>;
-  if(!pilot||options.data?.data.state!=='ready')return <Alert type="warning" title="Assignment setup required"><p>{pilot?`${pilot.name} needs schools and activity templates before assignments can be created.`:'No active pilot is configured. Closed-pilot history remains available.'}</p><Button variant="outline" className="mt-3" onClick={()=>void options.refetch()}>Reload options</Button></Alert>;
+  if(options.data?.data.actions_enabled===false)return <Alert type="info" title="New school assignments are paused"><p>Your current school policy and authorized history remain active. Release settings do not allow new assignments for this account.</p><Button variant="outline" className="mt-3" onClick={()=>void options.refetch()}>Check availability</Button></Alert>;
+  if(!pilot||options.data?.data.state!=='ready')return <Alert type="warning" title="Assignment setup required"><p>{pilot?(schoolScoped?'No assignable schools or activity templates are currently available. Ask an administrator to review school responsibilities, accepted help and pilot setup.':`${pilot.name} needs schools and activity templates before assignments can be created.`):'No active pilot is configured. Ask an administrator to set up the current pilot.'}</p><Button variant="outline" className="mt-3" onClick={()=>void options.refetch()}>Reload options</Button></Alert>;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -534,7 +553,7 @@ export default function AssignActivityPage() {
                           <span className="font-medium">Purpose:</span> {selectedTemplate.purpose}
                         </p>
                       )}
-                      {selectedTemplate.duration_minutes && (
+                      <ActivityLearningImages templateId={selectedTemplate.id}/>{selectedTemplate.duration_minutes && (
                         <p className="text-sm text-gray-600 mb-2">
                           <span className="font-medium">Duration:</span> {selectedTemplate.duration_minutes} minutes
                         </p>
@@ -679,11 +698,11 @@ export default function AssignActivityPage() {
                     <p className="text-gray-500">
                       {volunteersLoading
                         ? 'Loading facilitators...'
-                        : "No facilitators found for this school's pilot."}
+                        : schoolScoped?"No eligible facilitators found for this school.":"No facilitators found for this school's pilot."}
                     </p>
                     {!volunteersLoading && (
                       <p className="text-sm text-gray-500 mt-2">
-                        Confirm the user has the facilitator role and is linked to the correct pilot.
+                        {schoolScoped?'Confirm the facilitator has a current duty at this school and belongs to the active pilot.':'Confirm the user has the facilitator role and is linked to the correct pilot.'}
                       </p>
                     )}
                     <Button

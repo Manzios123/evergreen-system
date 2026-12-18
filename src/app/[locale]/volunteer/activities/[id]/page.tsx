@@ -1,5 +1,6 @@
 // app/[locale]/volunteer/activities/[id]/page.tsx
 'use client';
+import {ActivityLearningImages} from '@/components/activities/activity-learning-images';
 
 import { ProtectedImage, ProtectedMediaLink } from '@/components/media/protected-media';
 import VideoThumbnail from '@/components/media/video-thumbnail';
@@ -327,7 +328,7 @@ export default function ActivityDetailPage({ params }: ActivityDetailPageProps) 
                 </dl>
               </Card>
             )}
-            {/* Activity Information Card */}
+            <ActivityLearningImages templateId={activity.activity_template_id||''} activityId={activity.id}/>{/* Activity Information Card */}
             <Card className="p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">
                 Activity Information

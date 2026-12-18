@@ -1,6 +1,7 @@
 // app/[locale]/admin/surveys/assignments/new/page.tsx
 'use client';
 
+import {LegacySurveyCreationGate} from '@/components/surveys/legacy-survey-creation-gate';
 import { Card } from '@/components/ui/card';
 import Button from '@/components/ui/button';
 import Alert from '@/components/ui/alert';
@@ -437,7 +438,7 @@ export default function CreateAssignmentPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <LegacySurveyCreationGate><div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
       <div>
         <Link
@@ -495,6 +496,6 @@ export default function CreateAssignmentPage() {
           <p><strong>Post Surveys:</strong> Assigned after volunteers complete a pilot.</p>
         </div>
       </Alert>
-    </div>
+    </div></LegacySurveyCreationGate>
   );
 }

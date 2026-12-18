@@ -10,6 +10,7 @@ const labels: Record<string,string> = {
   schools:'School', activities:'Activity reports', student_survey_responses:'Student survey responses', volunteer_survey_responses:'Volunteer survey responses', activity_survey_responses:'Activity survey responses',
   student_survey_answers:'Student answers', volunteer_survey_answers:'Volunteer answers', activity_survey_answers:'Activity answers', activity_media:'Report media', activity_photos:'Legacy photos', survey_answer_media:'Survey attachments',
   activity_approvals:'Approval history', school_contacts:'Contacts', user_schools:'School memberships', school_pilots:'Pilot links', comments:'Linked comments', notifications:'Linked notifications', upload_sessions:'Upload sessions',
+  school_staff_memberships:'Staff school assignments', school_coordinator_responsibilities:'Coordinator responsibilities', school_help_requests:'Coordinator help requests', school_access_events:'School access history', school_access_deliveries:'Access notification delivery records',
 };
 async function finishFiles(job: SchoolPurgeJob): Promise<SchoolPurgeJob> {
   for (let n=0; n<10 && job.cleanupPending && !job.recoveryUnavailable; n++) {

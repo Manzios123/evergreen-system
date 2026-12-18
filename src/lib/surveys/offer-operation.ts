@@ -1,0 +1,3 @@
+import {reviewOperationId,reviewOperationKey} from './review-operation';
+export const offerOperationKey=(actor:string,backend:string)=>reviewOperationKey(actor,backend,'school-offers');
+export function offerReceipt(value:any,id:string){const row=value?.data;if(value?.success!==true||row?.operation_id!==id||!reviewOperationId(id)||!reviewOperationId(row.offer_id)||(row.response_id!=null&&!reviewOperationId(row.response_id))||(row.offer_ids!=null&&(!Array.isArray(row.offer_ids)||!row.offer_ids.length||row.offer_ids.length>20||!row.offer_ids.every(reviewOperationId))))throw Error('The school survey operation is unconfirmed. Keep the same reference.');return row as {operation_id:string;offer_id:string;response_id?:string;offer_ids?:string[]};}
