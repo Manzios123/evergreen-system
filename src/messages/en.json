@@ -35,12 +35,16 @@
      }
   },
   "login": {
+    "identifier": "Phone number or email",
+    "identifierPlaceholder": "0788 123 456 or you@example.com",
+    "invalidIdentifierCredentials": "Incorrect phone number, email or password. Please try again.",
     "title": "Welcome to Evergreen",
     "subtitle": "Volunteer Management System",
     "signingIn": "Signing in...",
     "invalidCredentials": "Login failed. Please check your credentials."
   },
   "navigation": {
+    "phoneConfirmations": "Phone confirmations",
     "dashboard": "Dashboard",
     "users": "Users",
     "activities": "Activities",

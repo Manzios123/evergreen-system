@@ -35,12 +35,16 @@
     }
   },
   "login": {
+    "identifier": "Nimero ya telefoni cyangwa imeyili",
+    "identifierPlaceholder": "0788 123 456 cyangwa wowe@example.com",
+    "invalidIdentifierCredentials": "Nimero ya telefoni, imeyili cyangwa ijambobanga si byo. Ongera ugerageze.",
     "title": "Murakaza neza muri Evergreen",
     "subtitle": "Sisiteme yo gucunga abakorerabushake",
     "signingIn": "Birimo kwinjira...",
     "invalidCredentials": "Kwinjira byanze. Reba neza imyirondoro yawe."
   },
   "navigation": {
+    "phoneConfirmations": "Kwemeza nimero za telefoni",
     "dashboard": "Ahabanza",
     "users": "Abakoresha",
     "activities": "Ibikorwa",

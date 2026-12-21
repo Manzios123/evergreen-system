@@ -86,6 +86,7 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
     admin: [
       { name: 'Dashboard', labelKey: 'dashboard', href: '/admin/dashboard', icon: HomeIcon, exact: true },
       { name: 'Users', labelKey: 'users', href: '/admin/users', icon: UsersIcon },
+      ...(process.env.NEXT_PUBLIC_PHONE_CONFIRMATION_UI_ENABLED==='true'?[{name:'Phone confirmations',labelKey:'phoneConfirmations',href:'/admin/phone-confirmations',icon:CheckCircleIcon}]:[]),
       { name: 'Pilots', labelKey: 'pilots', href: '/admin/pilots', icon: FlagIcon },
       { name: 'Schools', labelKey: 'schools', href: '/admin/schools', icon: BuildingLibraryIcon },
       { name: 'Activities', labelKey: 'activities', href: '/admin/activities', icon: CalendarIcon },
@@ -106,6 +107,7 @@ export default function Sidebar({ role, collapsed = false, onToggleCollapsed }: 
       { name: 'Assign Activity', labelKey: 'assignActivity', href: '/coordinator/assign', icon: PlusCircleIcon },
       { name: 'Approvals', labelKey: 'approvals', href: '/coordinator/approvals', icon: CheckCircleIcon, badge: 'count' },
       { name: 'Volunteers', labelKey: 'volunteers', href: '/coordinator/volunteers', icon: UserGroupIcon },
+      ...(process.env.NEXT_PUBLIC_PHONE_CONFIRMATION_UI_ENABLED==='true'?[{name:'Phone confirmations',labelKey:'phoneConfirmations',href:'/coordinator/phone-confirmations',icon:CheckCircleIcon}]:[]),
       { name: 'Schools', labelKey: 'schools', href: '/coordinator/schools', icon: AcademicCapIcon },
       { name: 'Surveys', labelKey: 'surveys', href: '/coordinator/surveys', icon: DocumentTextIcon },
       ...(process.env.NEXT_PUBLIC_SURVEY_REVIEW_UI_ENABLED==='true'?[{name:'Survey English review',labelKey:'surveyReview',href:'/coordinator/survey-review',icon:DocumentTextIcon}]:[]),

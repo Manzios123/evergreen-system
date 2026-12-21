@@ -9,6 +9,8 @@ import { usersApi } from '@/lib/api/users';
 import { useApiQuery } from '@/lib/hooks/use-api';
 import { useAuth } from '@/components/providers/AuthProvider';
 import {ProfilePhotoEditor} from './profile-photo-editor';
+import {ProfilePhoneEditor} from './profile-phone-editor';
+import {useEarlyAccess} from '@/components/features/early-access';
 import { UserCircleIcon } from '@heroicons/react/24/outline';
 
 type ProfileRole = 'admin' | 'coordinator' | 'volunteer' | 'facilitator';
@@ -27,6 +29,8 @@ function formatStatus(value?: boolean) {
 }
 
 export default function ProfileSummaryPage({ role }: ProfileSummaryPageProps) {
+  const early=useEarlyAccess();
+  const hasPhoneEditor=early.visible&&process.env.NEXT_PUBLIC_PHONE_NUMBERS_UI_ENABLED==='true';
   const { refreshUser,user:actor } = useAuth();
   const { data, isLoading, error, refetch } = useApiQuery(
     ['profile', role,actor?.id],
@@ -159,6 +163,7 @@ export default function ProfileSummaryPage({ role }: ProfileSummaryPageProps) {
       </div>
 
       <ProfilePhotoEditor/>
+      <ProfilePhoneEditor/>
       <Card>
         <CardHeader
           title={user.full_name || 'Unnamed user'}
@@ -174,10 +179,10 @@ export default function ProfileSummaryPage({ role }: ProfileSummaryPageProps) {
               <dt className="text-sm font-medium text-gray-500">Email</dt>
               <dd className="mt-1 text-sm text-gray-900">{user.email || 'Not provided'}</dd>
             </div>
-            <div>
+            {!hasPhoneEditor&&<div>
               <dt className="text-sm font-medium text-gray-500">Phone</dt>
               <dd className="mt-1 text-sm text-gray-900">{user.phone || 'Not provided'}</dd>
-            </div>
+            </div>}
             <div>
               <dt className="text-sm font-medium text-gray-500">Role</dt>
               <dd className="mt-1 text-sm text-gray-900 capitalize">{displayRole}</dd>

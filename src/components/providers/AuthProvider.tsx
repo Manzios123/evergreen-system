@@ -5,6 +5,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { useRouter } from 'next/navigation';
 import { login as apiLogin, logout as apiLogout, getCurrentUser, isAuthenticated } from '@/lib/auth';
 import { usersApi } from '@/lib/api/users';
+import { photoSession } from '@/lib/profile/photo-session';
 
 interface User {
   id: string;
@@ -21,7 +22,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<any>;
+  login: (email: string, password: string, allowPhone?:boolean) => Promise<any>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -93,10 +94,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     initAuth();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, allowPhone=false) => {
     setIsLoading(true);
     try {
-      const response = await apiLogin(email, password);
+      const response = await apiLogin(email, password, allowPhone);
       setUser(normalizeUser(response.user));
       try {
         const data = await usersApi.getMe();
@@ -113,6 +114,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    photoSession(null);
     const currentLocale = typeof window !== 'undefined'
       ? window.location.pathname.split('/').filter(Boolean)[0]
       : 'en';

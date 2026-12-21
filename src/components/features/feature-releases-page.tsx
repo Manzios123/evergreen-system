@@ -3,6 +3,8 @@
 import { FormEvent,useEffect,useMemo,useRef,useState,useSyncExternalStore } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useApiQuery } from '@/lib/hooks/use-api';
+import { useQuery } from '@tanstack/react-query';
+import type { ApiError } from '@/lib/types';
 import { featureReleaseApi,FeatureKey,FeatureRelease,ReleaseChange,ReleaseReceipt,ReleaseSettings,ReleaseState,TesterAccount } from '@/lib/api/feature-releases';
 import { createReleaseOperation,EMPTY_RELEASE_OPERATION } from '@/lib/features/release-operation';
 import { Card } from '@/components/ui/card';
@@ -18,11 +20,11 @@ interface Draft {feature:FeatureRelease;change:ReleaseChange;selected:TesterAcco
 
 export function FeatureReleasesPage(){
   const {user,isLoading}=useAuth(),visible=process.env.NEXT_PUBLIC_FEATURE_RELEASE_SETTINGS_UI_ENABLED==='true',allowed=user?.role==='admin';
-  const settings=useApiQuery(['feature-release-settings',scope,user?.id],featureReleaseApi.settings,{enabled:visible&&allowed,retry:false,staleTime:0,refetchOnMount:'always',refetchOnWindowFocus:false,placeholderData:undefined});
+  const settings=useQuery<ReleaseSettings,ApiError>({queryKey:['feature-release-settings',scope,user?.id],queryFn:featureReleaseApi.settings,enabled:visible&&allowed,retry:false,staleTime:0,refetchOnMount:'always',refetchOnWindowFocus:false,placeholderData:undefined});
   if(!visible)return <Alert title="Feature releases unavailable">Release settings are not enabled for this deployment.</Alert>;
   if(isLoading||allowed&&settings.isLoading)return <p role="status">Loading feature releases…</p>;
   if(!allowed||!user)return <Alert type="warning" title="Administrator access required">Open this page from your administrator account.</Alert>;
-  if(settings.error||!settings.data)return <Alert type="error" title="Release settings unavailable"><p>{settings.error?.message||'Unable to load release settings.'}</p><p className="mt-2">Only the assigned technical administrator can change releases. No settings were changed.</p><Button className="mt-3" variant="outline" onClick={()=>void settings.refetch()}>Reload settings</Button></Alert>;
+  if(settings.error||!settings.data)return <Alert type="error" title="Release settings unavailable"><p>{settings.error?.message||'Unable to load release settings.'}</p><p className="mt-2">No release settings were changed. Setup failures require a check of the production backend configuration and release storage.</p><Button className="mt-3" variant="outline" onClick={()=>void settings.refetch()}>Reload settings</Button></Alert>;
   return <ReleaseWorkspace key={`${scope}:${user.id}:${settings.data.environment}`} actor={user.id} settings={settings.data} refreshing={settings.isFetching} reload={async()=>{const result=await settings.refetch();if(result.error||!result.data)throw Error(result.error?.message||'Unable to reload settings.');return result.data}}/>;
 }
 

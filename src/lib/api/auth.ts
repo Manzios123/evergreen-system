@@ -1,10 +1,11 @@
 // lib/api/auth.ts
 import { apiRequest } from './api';
+import {loginPayload} from '../login-identifier';
 
-export async function login(email: string, password: string) {
+export async function login(email: string, password: string, allowPhone=false) {
   const res = await apiRequest<{ token: string; user: any }>('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(loginPayload(email,password,allowPhone)),
   });
 
   if (res.token) {

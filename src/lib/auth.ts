@@ -1,9 +1,10 @@
 import { apiFetch } from "./utils/api";
+import {loginPayload} from './login-identifier';
 
-export async function login(email: string, password: string) {
+export async function login(email: string, password: string, allowPhone=false) {
   const data = await apiFetch("/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(loginPayload(email,password,allowPhone)),
   });
 
   if (data.token) {

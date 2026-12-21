@@ -5,6 +5,7 @@ import { useRouter } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import { useAuth } from '@/components/providers/AuthProvider';
+import {phoneLoginUiEnabled} from '@/lib/login-identifier';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,6 +14,8 @@ export default function LoginPage() {
   const tCommon = useTranslations('common');
   
   const [email, setEmail] = useState('');
+  const [phoneUi,setPhoneUi]=useState(process.env.NEXT_PUBLIC_PHONE_LOGIN_UI_MODE==='live');
+  useEffect(()=>{setPhoneUi(phoneLoginUiEnabled(process.env.NEXT_PUBLIC_PHONE_LOGIN_UI_MODE,window.location.search));},[]);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState(false);
@@ -48,10 +51,10 @@ export default function LoginPage() {
     setError(null);
     
     try {
-      await login(email, password);
+      await login(email, password, phoneUi);
     } catch (err: any) {
       if (err?.status === 401 || err?.error === 'Invalid credentials') {
-        setError('Incorrect email or password. Please try again.');
+        setError(phoneUi?t('invalidIdentifierCredentials'):'Incorrect email or password. Please try again.');
       } else if (err?.status === 403 || err?.error === 'Account disabled') {
         setError(err?.message || 'Your account is not active. Please contact an administrator.');
       } else {
@@ -107,19 +110,21 @@ export default function LoginPage() {
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                {tCommon('email')}
+                {phoneUi?t('identifier'):tCommon('email')}
               </label>
               <div className="mt-1">
                 <input
                   id="email"
                   name="email"
-                  type="email"
-                  autoComplete="email"
+                  type={phoneUi?'text':'email'}
+                  autoComplete={phoneUi?'username':'email'}
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="block min-h-12 w-full rounded-lg border border-input bg-background px-3 py-3 text-base text-foreground shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                  placeholder="you@example.com"
+                  placeholder={phoneUi?t('identifierPlaceholder'):'you@example.com'}
                   disabled={isLoading}
                 />
               </div>

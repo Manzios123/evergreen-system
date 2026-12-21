@@ -1,6 +1,6 @@
 import type {TemplateSpec} from './workbook';
 const EXAMPLES:Record<string,Record<string,string>>={
- users:{full_name:'Example Person',email:'person@example.invalid',role:'facilitator',school_name:'Copy a school name from SchoolReferences'},
+ users:{full_name:'Example Person',email:'person@example.invalid',phone:'+250788123456',role:'facilitator',school_name:'Copy a school name from SchoolReferences'},
  schools:{name:'Example school (replace before uploading)',province:'Northern',district:'Example district',address:'Example address'},
  contacts:{school_name:'Copy a school name from SchoolReferences',name:'Example contact',email:'contact@example.invalid',phone:'0788000000',role:'Head teacher',is_primary:'no'},
  activities:{name:'Example activity (replace before uploading)',purpose:'Describe the learning goal',duration_minutes:'30',materials_needed:'Paper and pencils',facilitator_notes:'Describe each facilitation step',component_names:'Copy names from ComponentReferences; separate with semicolons'},
@@ -16,6 +16,7 @@ export function templateGuide(spec:TemplateSpec){
  ['School names','Copy an available name from SchoolReferences; an exact unique match is required. Do not enter internal IDs.'],
  ['Component names','Copy names from ComponentReferences. For activities separate multiple names with semicolons.'],
  ['Phone numbers','Format phone columns as Text before entering data to preserve zeroes and +.'],
+ ...(spec.category==='users'&&fields.some(f=>f.key==='phone')?[['User contact numbers','Optional. Use 0788123456 or +250788123456; use + and the country code outside Rwanda. Each number must belong to only one account. Saving a number does not enable phone sign-in. Email is still required.']]:[]),
  ['Survey rows','Repeat the same name, type, period and description on every question row. Row order is question order.'],
  ['Survey types','student; volunteer; activity_monitoring'],['Survey periods','pre_activity; post_activity'],
  ['Answer formats','agree_disagree_unsure; yes_no; likert_agreement; scale_1_5; scale_1_10; text; number; media; single_choice; multiple_choice; dropdown'],
